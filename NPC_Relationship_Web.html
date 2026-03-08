@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Crooked Moon - NPC Relationship Web</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0d1117;
+            color: #c9d1d9;
+        }
+        #root {
+            width: 100%;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useCallback, useRef, useEffect } = React;
+
+        // ── Faction Badge Icons ─────────────────────────────────────────────
+        // Maps faction names to icon image paths (only factions that have art).
+        // Factions without an icon fall back to the colored dot in the sidebar.
+        const FACTION_ICONS = {
+            "Brightsingers":            "Icons/ICON_Faction_Brightsingers.png",
+            "Crooked Queen Cult":       "Icons/ICON_Faction_Cultists of the Crooked Queen.png",
+            "Fold of the Patient Lady": "Icons/ICON_Faction_Fold of the Patient Lady.png",
+            "Old Ways":                 "Icons/ICON_Faction_Followers of the Old Ways.png",
+            "Newcomers":                "Icons/ICON_Faction_Newcomers.png",
+        };
+
+        // VTT circular tokens shown on graph nodes
+        const NODE_TOKENS = {
+            // NPC tokens (Medium)
+            "adelaide_l":    "character tokens/Medium/TOKEN_NPC_Adelaide Langtree_Medium_1x1.png",
+            "alda":          "character tokens/Medium/TOKEN_NPC_Alda Farnum_Medium_1x1.png",
+            "baltus":        "character tokens/Medium/TOKEN_NPC_Baltus Tolliver_Medium_1x1.png",
+            "beatrice":      "character tokens/Medium/TOKEN_NPC_Beatrice Wells_Medium_1x1.png",
+            "dani":          "character tokens/Medium/TOKEN_NPC_Dani Jenkin_Medium_1x1.png",
+            "doctor_belkin": "character tokens/Medium/TOKEN_NPC_Doctor Belkin_Medium_1x1.png",
+            "doris":         "character tokens/Medium/TOKEN_NPC_Doris Squire_Medium_1x1.png",
+            "eleanor":       "character tokens/Medium/TOKEN_NPC_Eleanor Heyling_Medium_1x1.png",
+            "elias":         "character tokens/Medium/TOKEN_NPC_Elias Greaves_Medium_1x1.png",
+            "finneas":       "character tokens/Medium/TOKEN_NPC_Finneas Trout_Medium_1x1.png",
+            "olaf":          "character tokens/Medium/TOKEN_NPC_Friar Olaf_Medium_1x1.png",
+            "gaston":        "character tokens/Medium/TOKEN_NPC_Gaston Doray_Medium_1x1.png",
+            "gilly":         "character tokens/Medium/TOKEN_NPC_Gilly Jenkin_Medium_1x1.png",
+            "hilda":         "character tokens/Medium/TOKEN_NPC_Hilda Brom_Medium_1x1.png",
+            "holly":         "character tokens/Medium/TOKEN_NPC_Holly Aster_Medium_1x1.png",
+            "howie":         "character tokens/Medium/TOKEN_NPC_Howie Butterman_Medium_1x1.png",
+            "jean":          "character tokens/Medium/TOKEN_NPC_Jean Myriel_Medium_1x1.png",
+            "jeremiah":      "character tokens/Medium/TOKEN_NPC_Jeremiah Stover_Medium_1x1.png",
+            "jonah":         "character tokens/Medium/TOKEN_NPC_Jonah Sawyer_Medium_1x1.png",
+            "cromwell":      "character tokens/Medium/TOKEN_NPC_Leona Cromwell_Medium_1x1.png",
+            "lyla":          "character tokens/Medium/TOKEN_NPC_Lyla Webb_Medium_1x1.png",
+            "marianna":      "character tokens/Medium/TOKEN_NPC_Marianna Grey_Medium_1x1.png",
+            "martha":        "character tokens/Medium/TOKEN_NPC_Martha Langtree_Medium_1x1.png",
+            "morgan":        "character tokens/Medium/TOKEN_NPC_Morgan_Medium_1x1.png",
+            "mori":          "character tokens/Medium/TOKEN_NPC_Mori Shade_Medium_1x1.png",
+            "rusty":         "character tokens/Medium/TOKEN_NPC_Old Rusty_Medium_1x1.png",
+            "wick":          "character tokens/Medium/TOKEN_NPC_Oswick Frey_Medium_1x1.png",
+            "randall":       "character tokens/Medium/TOKEN_NPC_Randall Graham_Medium_1x1.png",
+            "nurse_godlee":  "character tokens/Medium/TOKEN_NPC_Sarah Godlee_Medium_1x1.png",
+            "jaeger":        "character tokens/Medium/TOKEN_NPC_Sigmund Jaeger_Medium_1x1.png",
+            "sister_rain":   "character tokens/Medium/TOKEN_NPC_Sister Rain_Medium_1x1.png",
+            "siv":           "character tokens/Medium/TOKEN_NPC_Siv Harga_Medium_1x1.png",
+            "solomon":       "character tokens/Medium/TOKEN_NPC_Solomon Roderick_Medium_1x1.png",
+            "theodora":      "character tokens/Medium/TOKEN_NPC_Theodora Mayville_Medium_1x1.png",
+            "thomasin":      "character tokens/Medium/TOKEN_NPC_Thomasin Ardor_Medium_1x1.png",
+            "vander":        "character tokens/Medium/TOKEN_NPC_Vander Boone_Medium_1x1.png",
+            "walter":        "character tokens/Medium/TOKEN_NPC_Walter Jenkin_Medium_1x1.png",
+            "somerton":      "character tokens/Medium/TOKEN_NPC_Wendel Somerton_Medium_1x1.png",
+            "weston":        "character tokens/Medium/TOKEN_NPC_Weston Murdoch_Medium_1x1.png",
+            "william_lodge": "character tokens/Medium/TOKEN_NPC_William Lodge_Medium_1x1.png",
+            // Monster tokens
+            "wisp":           "character tokens/Medium/TOKEN_Monster_Ketgrinn_Medium_1x1.png",
+            "horned_king":    "character tokens/Gargantuan/TOKEN_Monster_Horned King_Gargantuan_4x4.png",
+            "white_worm":     "character tokens/Gargantuan/TOKEN_Monster_White Worm_Gargantuan_4x4.png",
+            "crooked_hare":   "character tokens/Tiny/TOKEN_Monster_Crooked Hare_Tiny_1x1.png",
+            "filthy_jasper":  "character tokens/Tiny/TOKEN_Monster_Vermin Familiar-Filthy Jasper_Tiny_1x1.png",
+            "peeping_albert": "character tokens/Tiny/TOKEN_Monster_Vermin Familiar-Peeping Albert_Tiny_1x1.png",
+            "slippery_oswald":"character tokens/Tiny/TOKEN_Monster_Vermin Familiar-Slippery Oswald_Tiny_1x1.png",
+        };
+
+        // Full portrait art shown in the detail sidebar
+        const NODE_PORTRAITS = {
+            "adela":         "NPCs/NPC_Adela_Druskenvald.png",
+            "adelaide_l":    "NPCs/NPC_Adelaide_Langtree.png",
+            "alda":          "NPCs/NPC_Alda_Farnum.png",
+            "baltus":        "NPCs/NPC_Baltus_Tolliver.png",
+            "beatrice":      "NPCs/NPC_Beatrice_Fallowfield.png",
+            "chuckles":      "NPCs/NPC_Chuckles.png",
+            "dani":          "NPCs/NPC_Dani_Jenkin.png",
+            "doctor_belkin": "NPCs/NPC_Doctor_Belkin.png",
+            "doris":         "NPCs/NPC_Doris_Squire.png",
+            "eleanor":       "NPCs/NPC_Eleanor_Heyling.png",
+            "elias":         "NPCs/NPC_Elias_Greaves.png",
+            "renathyr":      "NPCs/NPC_Father_Renathyr.png",
+            "finneas":       "NPCs/NPC_Finneas_Trout.png",
+            "olaf":          "NPCs/NPC_Friar_Olaf.png",
+            "gaston":        "NPCs/NPC_Gaston_Doray.png",
+            "gilly":         "NPCs/NPC_Gilly_Jenkin.png",
+            "gorthos":       "NPCs/NPC_Gorthos_and_Farryn.png",
+            "hilda":         "NPCs/NPC_Hilda_Brom.png",
+            "holly":         "NPCs/NPC_Holly_Aster.png",
+            "howie":         "NPCs/NPC_Howie_Butterman.png",
+            "hugo":          "NPCs/NPC_Hugo.png",
+            "isolde":        "NPCs/NPC_Isolde.png",
+            "jean":          "NPCs/NPC_Jean_Myriel.png",
+            "jeremiah":      "NPCs/NPC_Jeremiah_Stover.png",
+            "jonah":         "NPCs/NPC_Jonah_Sawyer.png",
+            "kehlenn":       "NPCs/NPC_Kehlenn.png",
+            "cromwell":      "NPCs/NPC_Leona_Cromwell.png",
+            "lyla":          "NPCs/NPC_Lyla_Webb.png",
+            "marianna":      "NPCs/NPC_Mariana_Grey.png",
+            "martha":        "NPCs/NPC_Martha_Langtree.png",
+            "matron_lethica":"NPCs/NPC_Matron_Lethica.png",
+            "somerton":      "NPCs/NPC_Mayor_Wendel_Somerton.png",
+            "morgan":        "NPCs/NPC_Morgan.png",
+            "mori":          "NPCs/NPC_Mori_Shade.png",
+            "mr_crossroads": "NPCs/NPC_Mr_Crossroads_and_Briggsy.png",
+            "rusty":         "NPCs/NPC_Old_Rusty.png",
+            "wick":          "NPCs/NPC_Oswick_Frey.png",
+            "phillip":       "NPCs/NPC_Phillip_Druskenvald.png",
+            "randall":       "NPCs/NPC_Randall_Graham.png",
+            "raum":          "NPCs/NPC_Raum_and_Jericho.png",
+            "nurse_godlee":  "NPCs/NPC_Sarah_Godlee.png",
+            "jaeger":        "NPCs/NPC_Sigmund_Jaeger.png",
+            "sister_rain":   "NPCs/NPC_Sister_Rain.png",
+            "siv":           "NPCs/NPC_Siv_Harga.png",
+            "solomon":       "NPCs/NPC_Solomon_Roderick.png",
+            "stonoga":       "NPCs/NPC_Stonoga_Blackstinger.png",
+            "vagrant":       "NPCs/NPC_The_Vagrant.png",
+            "theodora":      "NPCs/NPC_Theodora_Mayville.png",
+            "thomasin":      "NPCs/NPC_Thomasin_Ardor.png",
+            "vander":        "NPCs/NPC_Vander_Boone.png",
+            "vessla":        "NPCs/NPC_Vessla_Browntooth.png",
+            "walter":        "NPCs/NPC_Walter_Jenkin.png",
+            "weston":        "NPCs/NPC_Weston_Murdoch.png",
+            "william_lodge": "NPCs/NPC_William_Lodge.png",
+            "yorgrim":       "NPCs/NPC_Yorgrim.png",
+        };
+
+        const FACTIONS = {
+            Party: { color: "#c9a84c", label: "The Ghostlight Five" },
+            Druskenvalds: { color: "#d4a843", label: "Druskenvalds" },
+            "Old Ways": { color: "#2d7016", label: "Old Ways" },
+            "Crooked Queen Cult": { color: "#b51a1a", label: "Crooked Queen Cult" },
+            "Fold of the Patient Lady": { color: "#4a90d9", label: "Fold of the Patient Lady" },
+            Newcomers: { color: "#7b68ee", label: "Newcomers" },
+            Unaffiliated: { color: "#708090", label: "Unaffiliated" },
+            "Crooked House": { color: "#6b1a1a", label: "Crooked House" },
+            Brightsingers: { color: "#daa520", label: "Brightsingers" },
+            Foxwillow: { color: "#8B7355", label: "Foxwillow" },
+            "Crimson Faith": { color: "#8B0000", label: "Crimson Faith" },
+            "Drowned Crossroads": { color: "#2E8B57", label: "Drowned Crossroads" },
+            "Memory's Rest": { color: "#9370DB", label: "Memory's Rest" },
+            Hartsblight: { color: "#556B2F", label: "Hartsblight Forest" },
+            Maidenmist: { color: "#4682B4", label: "Maidenmist Cemetery" },
+            Vermintoll: { color: "#8B4513", label: "Vermintoll Coven" },
+            "The Fallen": { color: "#696969", label: "The Fallen" },
+            Cosmic: { color: "#191970", label: "Cosmic / Archfey" },
+            Children: { color: "#cd853f", label: "Children / Youth" },
+            "Crescent Court": { color: "#9B59B6", label: "Crescent Court (Province Rulers)" },
+            "Midnight Coven": { color: "#4B0082", label: "Sisters of the Midnight Coven" },
+        };
+
+        const LINK_TYPES = {
+            married: { color: "#e75480", dash: "", label: "Married", width: 2.5 },
+            family: { color: "#e7954e", dash: "", label: "Family", width: 2 },
+            ally: { color: "#5cb85c", dash: "", label: "Ally / Friendly", width: 1.5 },
+            romantic: { color: "#ff69b4", dash: "6,3", label: "Secret Romance", width: 2 },
+            tension: { color: "#cc3333", dash: "4,4", label: "Tension / Conflict", width: 1.5 },
+            secret: { color: "#9932cc", dash: "2,4", label: "Secret Connection", width: 1.5 },
+            professional: { color: "#777", dash: "8,4", label: "Professional", width: 1 },
+            manipulates: { color: "#ff4500", dash: "3,3", label: "Manipulates / Uses", width: 2 },
+            patron: { color: "#c9a84c", dash: "", label: "Patron / Deal", width: 2.5 },
+            serves: { color: "#ff8c00", dash: "5,3", label: "Serves / Obeys", width: 2 },
+            identity: { color: "#00ced1", dash: "1,3", label: "Secret Identity", width: 1.5 },
+        };
+
+        const LOCATIONS = [
+            "Wickermoor",
+            "Druskenvalds",
+            "Crooked House",
+            "The Wytchwood",
+            "Foxwillow",
+            "Crimson Monastery",
+            "Drowned Crossroads",
+            "Skitterdeep Mine",
+            "Memory's Rest",
+            "Hartsblight Forest",
+            "Maidenmist Cemetery",
+            "Dawn's Gate",
+            "Druskenvald Provinces",
+        ];
+
+        const nodes = [
+            // Party — center cluster
+            { id: "lenore", name: "Lenore Wraithblade", faction: "Party", role: "Relicborn Warlock (Shannon)", secret: "Accepted Wings of Whispers dark deal. Veins darkening. Shadow remembers a different shape.", met: true, chapter: "PC", location: "Wickermoor", x: 520, y: 360 },
+            { id: "sly", name: "Sly Lucian", faction: "Party", role: "Curseborn Fighter (Andrea)", secret: "Hat stolen by Jasper. Kept the tooth. Noticed Lenore's dark veins — hasn't told anyone. SESSION: Paid Doris Squire 5 gold to retrieve Eleanor Heyling's sketch of him before Doris left the inn — doesn't want a likeness of himself floating around town. Doris played along (graciously accepted the tip) but had no intention of being his errand girl. Also asked Phillip Druskenvald if he had a dark bargain for him — Phillip playfully responded 'now is not the time, my handsome friend.' Flirtatious overture or genuine dark deal inquiry? Unclear.", met: true, chapter: "PC", location: "Wickermoor", x: 600, y: 310 },
+            { id: "damp", name: "Damp", faction: "Party", role: "Deepborn Ranger (Nick)", secret: "No dark deal yet.", met: true, chapter: "PC", location: "Wickermoor", x: 440, y: 310 },
+            { id: "dankhoot", name: "Dank Hoot", faction: "Party", role: "Azureborn Druid (Amanda)", secret: "No dark deal yet.", met: true, chapter: "PC", location: "Wickermoor", x: 450, y: 415 },
+            { id: "crashy", name: "Crashy Rich", faction: "Party", role: "Ashborn Bard (Jessica)", secret: "No dark deal yet. SESSION: Created a phantom wolf illusion in Eleanor Heyling's window while the wolf fight was ongoing (Eleanor couldn't answer questions). When Eleanor didn't respond, Crashy messaged her telepathically — which scared Eleanor. Communication broke down; Crashy flipped Eleanor the middle finger, then ended the wolf confrontation with a large dramatic spell. She does not suffer fools.", met: true, chapter: "PC", location: "Wickermoor", x: 590, y: 415 },
+
+            // Druskenvalds — top-left
+            { id: "phillip", name: "Phillip Druskenvald", faction: "Druskenvalds", role: "Lord of Druskenvald", secret: "A timeless lord of death from beyond the mist who usurped Kehlenn's green realm eons ago and forgot the battle ever happened. Oversees 13 provinces via the Crescent Court but finds governance tedious. In Wickermoor Hollow, Kehlenn has seized his power — he is nearly mortal. His sinful essence was siphoned to create the Horned King. DOOMED: required sacrifice in the prophecy. Built the Ghostlight Express. SESSION: When Sly Lucian asked if he had a dark bargain for him, Phillip deflected playfully — 'now is not the time, my handsome friend.' Whether this is genuine flirtation, soft refusal, or a door left deliberately ajar is unknown. CH. 21: Appeared in the Parade of Fools as a masked Herald of Fools alongside Adela — both in a state of delirium. After Chuckles's defeat, Phillip and Adela were captured by the Crooked Man and are being held in the reawakened Crooked House. His body is the intended vessel for the Horned King's incarnation. CH. 22: Appears in the Crooked Nightmare's final dreamscape (N7, the Crooked Throne) — seated on a throne of roots and shadows, a distorted reflection of his lordly power turned against him by the House's nightmare magic. CH. 23: Witnesses Adela's sacrifice atop Rowan's Rise. Her death devastates him — the timeless, amused detachment that defined him collapses entirely. He retreats to the Green Queen Inn in Wickermoor, broken. CH. 24: Sequestered in Alda's master suite at the Green Queen Inn, performing a failed Old Ways resurrection ritual over Adela's charred remains — using an ancient tome he found in Alda's quarters. The ritual opens his mind to Kehlenn, who sends a vision implying she holds Adela's soul and will return her if he comes to the Wytchwood. He departs immediately, leaving behind his pocket watch, lantern, flask, and cane as trail markers. In the barrow beneath the Crooked Tree he is bound in gnarled roots and reduced to 6 HP, muttering broken fragments about towers of ash, forgotten promises, and Adela's name. When Kehlenn decides his suffering has peaked, the roots consume and rip him upward into the Crooked Tree itself — his screams transforming into the guttural bleating of the Horned King. DESTROYED: his body becomes the Horned King's flesh. After the Horned King falls, Phillip's skull speaks one last time in his voice, guiding the characters through the sacrificial ritual to trap Kehlenn forever. In the final moment, the blue-green ghosts of Phillip and Adela appear, embrace sorrowfully, and fade into nothing.", met: true, chapter: "8-11,21-24", location: "Druskenvalds", x: 180, y: 115 },
+            { id: "adela", name: "Adela Druskenvald", faction: "Druskenvalds", role: "Lady / Seer", secret: "Born mortal in the material world; paranormal visions since childhood. Met Phillip aboard the Ghostlight Express; fell in love at first sight. Became immortal through marriage. Exceptional second sight but doubts her own abilities, leading to misinterpretation. Cheerful/ditzy demeanor may mask something far more crafty and calculating. DOOMED: sacrificial lamb in the ritual to free the Crooked Queen. Offered Lenore the Wings of Whispers dark deal. CH. 15: After the Foxwillow events, she pretended to join Patient Lady pilgrims but secretly traveled to the Drowned Crossroads. A terrifying vision had given her a prophecy: 'You and your king shall leave this place on ashen winds when the Crooked Moon snarls with rage and not a night before.' In desperation — and after hearing of Mister Crossroads from her confidant Gaston Doray — she sought out the Grinning Sinner. He promised Phillip's power would return when it was time to leave, in exchange for only her wedding ring. She accepted. Upon returning, she forgot the path entirely and her left arm began withering from elbow to fingertips, turning corpse-gray and nearly skeletal. The affliction can only be lifted if her wedding ring is recovered or Mister Crossroads is killed. She does not know either cure. She has hidden the arm under long gloves and begged the party for help in secret, offering 150 GP (200 GP for their discretion with Phillip). SESSION: Snapped back at Randall's overly dramatic remark about Phillip — protective of her husband and clearly not amused by theatrical cult deference. CH. 19 conclusion: approached the characters with relief, saying she had seen a vision of a massive swarm of spirits tearing through Wickermoor — incorrectly guessed this future was averted with the Chained Reaper's defeat. CH. 21: appeared in the Parade of Fools as a masked Herald of Fools alongside Phillip, in a state of delirium. After Chuckles's defeat, captured by the Crooked Man and held in the reawakened Crooked House. CH. 22: Held captive in the Crooked Nightmare — appears in multiple dreamscape nodes as a haunting presence, culminating in the Wedding Feast dreamscape (N6) where an adult version of her is staged as a bride awaiting sacrifice. Jasper, at 0 HP in N1, teleports to the attic specifically to seize her for the Wicker Man. CH. 23: DESTROYED — Adela is sacrificed atop Rowan's Rise as the fuel for the Wicker Man ritual that would free the Crooked Queen. Her death breaks Phillip, stripping away whatever remained of his detached amusement and plunging him into genuine grief. The Crooked Queen's resurrection is prevented, but Adela is gone. CH. 24: Her charred remains are found in the master suite of the Green Queen Inn — Phillip had transported them there and built a ritual circle over them in a desperate attempt at resurrection. The ritual failed. Among her remains: her scorched planchette necklace (if The Lovers tarot card was drawn in Ch. 9, this is the Planchette of Adela Druskenvald). Beyond death, her soul retains agency — a single ember from the Wicker Man's burning, guided by her will, drifts into the Wytchwood and lands at the base of the Crooked Tree, igniting it. Her soul claims what remains of Phillip's power to dethrone Kehlenn, severing the Crooked Queen's bonds to Druskenvald and binding her within the Crooked Moon. In the final moment, the blue-green ghosts of Phillip and Adela appear, embrace sorrowfully, and fade into nothing together. RESOLVED — her prophecy fulfilled, her love honored.", met: true, chapter: "8-11,21-24", location: "Druskenvalds", x: 310, y: 140 },
+            { id: "vagrant", name: "The Vagrant", faction: "Druskenvalds", role: "Ferryman of the Express", secret: "Mouthpiece of the train. Promised to return in a few weeks. CH. 25 (Epilogue): Returns during the Midnight Hour at the conclusion of the campaign to collect the characters aboard the Ghostlight Express — his fiddle song and the train's wailing whistle heralding his arrival. Casually apologizes for being delayed by unspecified complications. If Phillip and Adela are mentioned, he briefly removes his hat in silence, then shrugs: 'death comes for everyone, even the deathless.' Shares rumors that the Crescent Court is experiencing a power struggle following Phillip's death, and that the Coven of the Midnight Moon's wicked activity has intensified. Offers the characters a one-way ticket to 'Destination: Unknown.'", met: true, chapter: "10,25", location: "Druskenvalds", x: 100, y: 190 },
+
+            // Old Ways — left
+            { id: "somerton", name: "Wendel Somerton", faction: "Old Ways", role: "Mayor", secret: "Form-obsessed recordkeeper. Reveres Green Queen. Ignorant of cult — useful pawn. Estate gifting to Phillip was planted by Randall. In Ch.18, offers 300 GP per character to stop the Hartsblight spreading into Wickermoor Village, and leads Old Ways rituals to combat the spreading spores.", met: true, chapter: "11,18", location: "Wickermoor", x: 130, y: 350 },
+            { id: "wick", name: "Oswick 'Wick' Frey", faction: "Old Ways", role: "Chandler", secret: "Madly in love with Finneas (unconfessed). Provides free candles for Green Queen rituals.", met: false, chapter: "11", location: "Wickermoor", x: 80, y: 450 },
+            { id: "ronald", name: "Ronald Wainwright", faction: "Old Ways", role: "Guard", secret: "Devout Old Ways; ignorant of Baltus's cult. Adopted kids whose birth parents vanished to the Fallen.", met: true, chapter: "11", location: "Wickermoor", x: 140, y: 540 },
+            { id: "wilma", name: "Wilma Wainwright", faction: "Old Ways", role: "Guard", secret: "Devout Old Ways; unaware of cult. May crack emotionally about missing parents truth.", met: true, chapter: "11", location: "Wickermoor", x: 250, y: 570 },
+
+            // Crooked Queen Cult — upper right
+            { id: "randall", name: "Randall Graham", faction: "Crooked Queen Cult", role: "Barber-Surgeon / Cult Leader", secret: "LEADER of Crooked Queen cult. Obsessively collects teeth, blood, and hair — not merely ritual, but to construct a PHYSICAL VESSEL for the Crooked Queen's consciousness to inhabit after she is freed. The vessel is hidden in a locked steel box in his basement, padded with black velvet. He believes he was CHOSEN for this sacred task by the Crooked Queen herself (through dreams). Has never told Baltus or Howie about the vessel. Commands Vermintoll. Treated Lenore after wolves — may have noticed dark veins.", met: true, chapter: "11", location: "Wickermoor", x: 790, y: 160 },
+            { id: "baltus", name: "Baltus Tolliver", faction: "Crooked Queen Cult", role: "Merchant", secret: "Funds/coordinates cult. Presents as Old Ways follower. Guards are unaware. SESSION: Before the party entered the inn, Baltus loudly remarked in public — 'Outsiders shouldn't be interfering in things they have no knowledge of' — then spat on the ground and returned inside his shop. Openly hostile to the party. His anti-outsider stance is a thin cover for cult protectionism.", met: true, chapter: "11", location: "Wickermoor", x: 910, y: 230 },
+
+            // Fold of the Patient Lady — bottom-left
+            { id: "marianna", name: "Marianna Grey", faction: "Fold of the Patient Lady", role: "Stablemistress", secret: "Alda is rude to her (thinks she's superior). Knows that Alda is involved in something DARK — has seen her meeting in the alley behind the inn late at night. Has kept quiet out of fear. A loyal Fold of the Patient Lady devotee who secretly prays for Alda's victims. Quiet ally if treated kindly. CH. 24/25: Named as the sole beneficiary in Alda Farnum's will — a locked strongbox in Alda's master suite contains 242 GP and the will, stating the Green Queen Inn and all of Alda's belongings pass to Marianna in the event of Alda's death. Alda, who never believed she would die, likely did not intend for Marianna to ever inherit. The inn's future now rests in Marianna's hands.", met: false, chapter: "11,24", location: "Wickermoor", x: 200, y: 680 },
+            { id: "siv", name: "Siv Harga", faction: "Fold of the Patient Lady", role: "Butcher", secret: "Lives with Holly Aster. Prays to Patient Lady. Locals suspect supernatural animal connection.", met: true, chapter: "11", location: "Wickermoor", x: 350, y: 700 },
+
+            // Newcomers — bottom-center
+            { id: "eleanor", name: "Eleanor Heyling", faction: "Newcomers", role: "Antiquarian", secret: "Won't sell a book until she's read it. Adopted sister's three kids. Values knowledge over ritual. SESSION: Sketched Sly Lucian during the wolf fight (Sly later paid Doris 5 gold to retrieve it). Was startled by a phantom wolf illusion appearing in her window (Crashy's doing). Was scared when Crashy messaged her telepathically — Eleanor could not answer at the time. Doris Squire visited the inn before leaving, ostensibly for the sketch.", met: true, chapter: "11", location: "Wickermoor", x: 550, y: 680 },
+            { id: "finneas", name: "Finneas Trout", faction: "Newcomers", role: "Schoolteacher", secret: "From Basketon. Room at Green Queen Inn. Romantic affection for Wick Frey (unconfessed).", met: false, chapter: "11", location: "Wickermoor", x: 390, y: 600 },
+
+            // Unaffiliated — scattered right and bottom
+            { id: "alda", name: "Alda Farnum", faction: "Crooked Queen Cult", role: "Innkeeper (Green Queen Inn)", secret: "SECRET CULTIST. Found an ancient tome of Kehlenn's rituals, joined the cult as a means to grow wealth and authority. Everything is a transaction — coins, favors, power. Rude to Marianna. Warm facade hides a Neutral Evil schemer. DESTROYED: Did not survive the events atop Rowan's Rise (Ch. 23) and is nowhere to be found following the Wicker Man's burning. CH. 24: Her master suite at the Green Queen Inn becomes the site of Phillip's failed resurrection ritual — he correctly deduced the location of her ancient Kehlenn tome (she had hinted at it while alive, trying to ingratiate herself with him) and used it to attempt to restore Adela. The ritual failed and opened his mind to Kehlenn. Among the valuables in her suite: Calligrapher's Supplies, a ledger of favors and debts, silver hare earrings (15 GP), rings, a strongbox with 242 GP, and a will leaving everything to Marianna Grey.", met: true, chapter: "11,24", location: "Wickermoor", x: 390, y: 490 },
+            { id: "morgan", name: "Morgan", faction: "Unaffiliated", role: "Apothecary", secret: "Blackouts/lost time. No memory of childhood. Wildcard: servant of hollow power, reincarnation, polymorphed monster, or mundane.", met: false, chapter: "11", location: "Wickermoor", x: 710, y: 680 },
+            { id: "mori", name: "Mori Shade", faction: "Unaffiliated", role: "Undertaker", secret: "Undertaker of Wickermoor Village — receives the dead from across the hollow and prepares them for burial at Maidenmist Cemetery. Has a long working relationship with Yorgrim, using Isolde as a messenger between them. Great folklore source if asked directly. CH. 19: Recognized the freshest ghast as Gregor Bolton — a workman who had fallen from Mayor Somerton's manor roof; Mori had delivered his body to the cemetery shortly before the PCs arrived. Had attempted to visit the cemetery a week prior, finding the gates heavily chained and a dense fog covering the grounds with no sign of Yorgrim or Isolde's lantern light; her calls went unanswered. Provides the quest hook for Ch. 19 and coordinates burning of risen corpses to prevent further undeath. After Yorgrim's death: grieves in her own stoic way and seeks a new caretaker for Maidenmist Cemetery — considers taking up the role herself if no suitable volunteer can be found.", met: true, chapter: "11,19", location: "Wickermoor", x: 850, y: 640 },
+            { id: "rusty", name: "Old Rusty", faction: "Unaffiliated", role: "Groundskeeper", secret: "TRUE IDENTITY: Francis Patrini — sole survivor of Eustace Lockwood's household massacre (Ch. 12). As a boy, he escaped while Eustace (possessed by Crooked Jasper) slaughtered his parents Joseph and Gail, the Lockwood family, and servant Keziah. Has lived his entire life in the shadow of that trauma, working as Wickermoor's groundskeeper under an assumed name. Motivations can shift based on PC actions — he may help or hinder depending on whether they threaten the house's ghosts (his family). CH. 22: His identity as Francis Patrini is confirmed during the Crooked Nightmare sequence — his father Joseph's ghost appears at the dreamscape's conclusion, and the connection to Old Rusty becomes unmistakable. This revelation may significantly shift how the party relates to him going forward.", met: false, chapter: "11-12,22", location: "Wickermoor", x: 930, y: 430 },
+            { id: "holly", name: "Holly Aster", faction: "Unaffiliated", role: "Baker", secret: "Cursed bloodline: women die at 35. Holly is weeks from 35. Knows about the Crooked Queen. Dilemma: join cult or die.", met: false, chapter: "11", location: "Wickermoor", x: 500, y: 580 },
+            { id: "thomasin", name: "Thomasin Ardor", faction: "Unaffiliated", role: "Tailor", secret: "Childhood trauma (fell through glass, saved by Randall). Only close with Randall. He's leveraging their bond to draw her into the cult. SESSION Ch.11: Gifted Sly a suit coat vest upon meeting him and invited him to return tomorrow when the shop is open to discuss custom orders.", met: true, chapter: "11", location: "Wickermoor", x: 720, y: 500 },
+            { id: "oakum", name: "Mrs. Oakum", faction: "Unaffiliated", role: "Butcher's Assistant", secret: "Chaotic Good WEREWOLF. Keeps bloodlust in check by staying far from innocents. Leaves town each Evening, returns at Twilight.", met: false, chapter: "11", location: "Wickermoor", x: 480, y: 740 },
+            { id: "theodora", name: "Theodora Mayville", faction: "Vermintoll", role: "Postmaster (Pigeon Hag in disguise)", secret: "TRUE IDENTITY: Golub Graygullet, the PIGEON HAG — eldest and most powerful sister of the Vermintoll Coven. Fey being from before Phillip's time. Short and stout, pigeon-like in form: taloned fingers, beak-like nose, puffed-up neck, mauve skin. Corrupts the MIND through control of information and magical enchantments — every written communication in Wickermoor passes through her hands. DISGUISE MECHANICS: wears the literal skin of victims for a flawless, magically undetectable disguise (detect spells register her as Humanoid). Her ONE invariant tell: vibrant lilac eyes from her bewitching enchantment — she cannot change these between personas. Changes bodies every decade to avoid suspicion; Peeping Albert specifically scouts young women with lilac eyes for her next skin (currently targeting Geneva Fairchild). Stores a vast archive of stolen secrets and correspondence about every Wickermoor inhabitant in the cubbies of her Walking Dovecote. BETRAYAL BY KEHLENN: Kehlenn promised Golub she would serve as a grandmother hag of legendary power — this is a lie. The prophecy requires Golub to perform one final bewitching conjuring, after which she herself will be sacrificed in Ch. 22 alongside her sisters, reborn as a horrific abomination in the Crooked House. DOOMED: even the Coven must die for the prophecy. CH. 22: Golub merges with Stonoga and Vessla in the Crooked House dungeon to form the Vermintoll Abomination — the chapter's final boss encounter. Despite being the eldest and most cunning sister, she cannot escape the prophecy's demand. In her final moments as herself, she may realize Kehlenn's betrayal too late. DESTROYED: the Vermintoll Coven is annihilated as the Abomination falls.", met: false, chapter: "8-20,22", location: "Wickermoor", x: 830, y: 530 },
+            { id: "geneva", name: "Geneva Fairchild", faction: "Unaffiliated", role: "Postmaster's Assistant — Golub's Unwitting Next Skin", secret: "Lawful Good, human Commoner. Had a difficult upbringing in a superstitious household that believed her lilac eyes were an ill omen. Despite this, she grew into a compassionate and hardworking young woman — largely due to the mentorship of Theodora Mayville, who bore lilac eyes herself and instilled in Geneva a pride for her unique feature. Learned mail, freight, and river shipping; became an invaluable assistant at the post office. TRUE DANGER: Geneva's actual purpose in Theodora's life is to serve as the unwitting NEXT SKIN for Golub Graygullet. If the characters don't expose Theodora before the last Fallen is destroyed, Golub kills Geneva and wears her skin as a younger, more unassuming disguise. Peeping Albert specifically scouts young women with lilac eyes on Golub's behalf — Geneva is his target. If Theodora is exposed and Geneva survives, she takes over as postmaster, switching to mail delivery by rider on horseback.", met: false, chapter: "11,20", location: "Wickermoor", x: 940, y: 560 },
+            { id: "jean", name: "Jean Myriel", faction: "Unaffiliated", role: "Smith", secret: "Emigrated from Dawn's Gate. Left the Crimson Rose faith. Non-religious, Newcomers-leaning.", met: false, chapter: "11", location: "Wickermoor", x: 660, y: 600 },
+
+            // Law — top center-right
+            { id: "doris", name: "Doris Squire", faction: "Fold of the Patient Lady", role: "Constable", secret: "Outwardly enforces Old Ways law, but in her heart she is Fold of the Patient Lady. Stoic and laconic — uses fewest words possible. Secretly a sensitive soul who writes poetry. Watches hands, blood, bite marks — not faces. SESSION: Sly Lucian paid her 5 gold to retrieve Eleanor's sketch of him before she left the inn. Doris had no intention of being his errand girl but graciously played along and accepted the tip — on her terms. CH. 19: Leads the village militia (armed Guards) against the ghasts that pour from Maidenmist Cemetery into Wickermoor Village; suffers heavy losses if the PCs don't intervene. Has a reflexive distrust of Geneva Fairchild's lilac eyes. CH. 20: Bewitched by Golub Graygullet into leading a posse of twelve Toughs against the PCs, armed with a fabricated accusatory letter from Theodora Mayville. CH. 21: One of the forced revelers trapped by Chuckles in a Bull/Bell costume.", met: true, chapter: "11,19-21", location: "Wickermoor", x: 260, y: 250 },
+            { id: "howie", name: "Howie Butterman", faction: "Crooked Queen Cult", role: "Deputy (Secret Cultist)", secret: "FERVENT CULTIST. Uses 'good cop' affability as cover. Works behind the scenes to bring about the Crooked Queen's return, using his position of authority to subtly move events. His genuine belief that serving the Crooked Queen will bring PROSPERITY to Wickermoor drives him — he is not cruel by nature. His greatest fear is that Randall's ruthless methods will get them caught before the Queen is freed. Has been secretly watching Lenore Wraithblade and reporting her movements to Randall. Phillip and Adela's arrival triggers him to put plans in motion. CH. 20: Stat block given as Neutral Evil, human Spy — his Crooked Queen allegiance fully consistent. Bewitched by Golub alongside Constable Squire into leading the mob against the PCs. CH. 21: One of the forced revelers trapped by Chuckles in a Hive/Drone costume.", met: true, chapter: "11,20,21", location: "Wickermoor", x: 160, y: 270 },
+
+            // Crooked House — far right
+            { id: "jasper", name: "Crooked Jasper", faction: "Crooked House", role: "The Crooked Man", secret: "Ancient spirit — remnant of Kehlenn's twisted power of rebirth. Has taken myriad forms over millennia, corrupting and killing mortal hosts every century. Current incarnation: shade of Eustace Lockwood, who slaughtered his entire household. Neck, torso, limbs, fingers, teeth, and top hat all bent at unnatural angles. Mouthpiece and instrument of the Crooked Queen; guides the Cult of the Crooked Queen. Stole Sly's hat, left the tooth. CH. 22: Fights the characters in the Crooked Pit (N1), dropping from above on a noose; at 0 HP he snaps upward and teleports to the attic to seize Adela for the Wicker Man. Believes he will be given a new body just as his Horned King. CH. 23: Possesses the blazing Wicker Man atop Rowan's Rise. When the Wicker Man falls, he emerges as a charred, shriveled specter — raging at being forsaken by the Crooked Queen — before collapsing and dying consumed by his own despair. DESTROYED: annihilated at Rowan's Rise.", met: false, chapter: "8-12,22-23", location: "Crooked House", x: 920, y: 100 },
+            { id: "walter", name: "Walter Jenkin", faction: "Old Ways", role: "Butler (mute) — Crooked House caretaker", secret: "Mute since birth. Communicates through signing/writing. Wrote 'Please be kind to them' — referring to the household ghosts he knows inhabit the house. Assigned by Somerton to serve as estate butler when Druskenvalds arrive. Deeply protective of the Crooked House's secrets; has lived alongside the ghosts for years and considers them family. Devout Old Ways follower who believes the house is sacred ground. CH. 22: In the Crooked Nightmare (N5), Walter is trapped inside a massive glass decanter in the library by a nightmare-Wisp, standing in rising liquor while voices torment him with self-loathing. His defining trait — loyalty — is his only path to salvation: he can push the stopper out himself, but the mental torture paralyzes him. Saved when the characters raise his 'loyalty score' to 6 through combat, combat setbacks, or DC 20 encouragement checks. When freed, Dani pulls him from the dream in blue mist.", met: false, chapter: "11-12,22", location: "Crooked House", x: 980, y: 310 },
+            { id: "gilly", name: "Gilly Jenkin", faction: "Old Ways", role: "Caretaker — Crooked House", secret: "Wary and protective mother. Places herself between strangers and Dani instinctively. Knows the house is haunted and has made peace with its spirits. Fears that Dani's supernatural sensitivity to the house is growing stronger — the girl draws things she shouldn't be able to see. Polite but guarded; will become hostile if she believes PCs threaten her family or the ghosts. CH. 22: In the Crooked Nightmare (N3 — Crooked Oven), Gilly is chained to a spit by three heavy locked chains, slowly being roasted by a vision of Stonoga Blackstinger in a chef's outfit. Must be freed within 10 rounds or dies from fatal burns. After rescue, she reacts to Dani's voice (only Gilly can hear it) and is pulled from the nightmare in a swirl of blue mist.", met: false, chapter: "11-12,22", location: "Crooked House", x: 880, y: 350 },
+            { id: "dani", name: "Dani Jenkin", faction: "Crooked House", role: "Caretaker's Daughter (age 10)", secret: "Supernatural connection to the Crooked House — hears the ghosts, sees things others cannot. Stares at the house like she hears something. Said 'They're inside' then corrected to 'they were.' Her drawings depict the house's horrors with uncanny accuracy. The Old Ways power flows through her — she may be a latent conduit for Kehlenn's green magic. CH. 22: Shuck holds Dani back from entering the reawakened Crooked House until the PCs arrive. Dani can sense the hags inside and feel Adela's nightmares. Claims she can guide people OUT of Adela's dreams if they're freed — she doesn't know how, but she knows she can. After the house falls: the freed spirits of the Crooked House swirl through Dani as she stands in their maelstrom, calmly saying 'They don't know where to go. They'll find peace now.' Pulls Walter and Gilly out of the nightmare via blue mist. If BOTH parents are saved, the characters receive the benefits of a Long Rest from Dani's joy; one parent = Short Rest.", met: false, chapter: "12,22", location: "Crooked House", x: 1000, y: 200 },
+
+            // CHAPTER 12 — LOCKWOOD HOUSEHOLD GHOSTS
+            { id: "petunia", name: "Petunia Lockwood", faction: "Crooked House", role: "Ghost — Lady of the House", secret: "Wife of Eustace Lockwood. Murdered by her husband when Crooked Jasper's influence drove him to madness. Haunts the Crooked House as a sorrowful spirit. Her ghost seeks release and closure.", met: false, chapter: "12", location: "Crooked House", x: 1060, y: 80 },
+            { id: "sally", name: "Sally Lockwood", faction: "Crooked House", role: "Ghost — Daughter (reincarnated as Shuck)", secret: "Young daughter of Eustace and Petunia. Murdered by her father. Her spirit was reincarnated into Shuck, a faithful dog who guards the estate grounds. Fragments of her childhood joy persist in the dog's loyalty. CH. 22: In the Crooked Nightmare sequence, Sally appears briefly as a ghostly impression within Shuck — a flicker of the girl she once was. When Dani successfully rescues both her parents from their nightmare dreamscapes, the act of love and reunion releases Sally's spirit from the dog's form. Sally shares a fragment of her family's story — the last piece of the Lockwood tragedy puzzle — before passing on peacefully. She is finally freed.", met: false, chapter: "12,22", location: "Crooked House", x: 1120, y: 130 },
+            { id: "arthur", name: "Arthur Lockwood", faction: "Crooked House", role: "Ghost — Son", secret: "Son of Eustace and Petunia Lockwood. Murdered by his father during the household massacre. Haunts the Crooked House.", met: false, chapter: "12", location: "Crooked House", x: 1060, y: 160 },
+            { id: "keziah", name: "Keziah Endicott", faction: "Crooked House", role: "Ghost — Servant", secret: "Loyal servant of the Lockwood household. Murdered by Eustace during his rampage. Her ghost lingers in the service areas of the Crooked House.", met: false, chapter: "12", location: "Crooked House", x: 1120, y: 50 },
+            { id: "joseph_p", name: "Joseph Patrini", faction: "Crooked House", role: "Ghost — Groundskeeper", secret: "Groundskeeper of the Lockwood estate. Father of Francis (Old Rusty) and Gail. Murdered by Eustace. His ghost tends phantom gardens that no longer exist. CH. 22: Joseph Patrini's spirit appears briefly at the conclusion of the Crooked Nightmare sequence — a quiet, grateful presence at the edge of the blue mist as the family reunion resolves. He does not speak but is recognized as Old Rusty's father, adding poignant weight to the revelation of Rusty's true identity as Francis Patrini.", met: false, chapter: "12,22", location: "Crooked House", x: 1000, y: 50 },
+            { id: "gail_p", name: "Gail Patrini", faction: "Crooked House", role: "Ghost — Groundskeeper's Wife", secret: "Wife of Joseph Patrini, mother of Francis (Old Rusty). Murdered by Eustace during the household slaughter. Her spirit weeps for the son who survived.", met: false, chapter: "12", location: "Crooked House", x: 960, y: 30 },
+            { id: "shuck", name: "Shuck", faction: "Crooked House", role: "Spectral Dog (Reincarnated Sally)", secret: "A faithful, ghostly black dog that guards the Crooked House grounds. TRUE IDENTITY: the reincarnated spirit of Sally Lockwood. Kehlenn's rebirth magic gave Sally this form — a fragment of the Green Queen's power persisting even in the corrupted house. Loyal and protective; may guide PCs to safety or important clues. CH. 22: Shuck plays a protective role in the Crooked Nightmare dreamscape — holding Dani back from rushing into danger, acting as a stabilizing presence. At the chapter's climax, when Dani succeeds in freeing both Walter and Gilly from the nightmare, the bond between Shuck and Sally is finally resolved: Sally's spirit is released from the dog's form. Shuck becomes an ordinary dog — no longer spectral, no longer haunted.", met: false, chapter: "12,22", location: "Crooked House", x: 1140, y: 200 },
+            { id: "filthy_jasper", name: "Filthy Jasper", faction: "Vermintoll", role: "Weasel Familiar of Vessla", secret: "Vessla Browntooth's weasel familiar — a vile, cunning creature that acts as her eyes and ears throughout the Crooked House. Mangy, feral, and unnaturally intelligent. Even with Vessla's apparent death, Filthy Jasper persists, carrying out her lingering will.", met: false, chapter: "12", location: "Crooked House", x: 900, y: 300 },
+            { id: "wisp", name: "Wisp (Ketgrinn)", faction: "Vermintoll", role: "Fey Cat Spy", secret: "A ketgrinn — a fey cat spy sent by Vessla Browntooth to watch over the Crooked House. Appears as an ordinary cat but is a shapeshifting fey creature with sharp intelligence. Reports to the Vermintoll Coven. May befriend PCs to gather information, or lead them into traps. CH. 22: In the Crooked Nightmare, Wisp's true fey nature is unleashed — appearing as a colossal, Gargantuan Fey horror in Walter's dreamscape (N5, the Crooked Bookshelf). In his nightmare, Wisp towers over Walter as an overwhelming predator embodying his deepest fears about the unnatural. This is the nightmare's distorted reflection of Wisp's true ketgrinn power, amplified by the Crooked House's dream-warping magic.", met: false, chapter: "12,22", location: "Crooked House", x: 840, y: 380 },
+
+            // CHAPTER 11 — ADDITIONAL WICKERMOOR ADULTS
+            { id: "gaston", name: "Gaston Doray", faction: "Crooked Queen Cult", role: "Artist / Cultist Initiate", secret: "Conduit through which Kehlenn expresses visions — his paintings are increasingly bizarre and prophetic. Recently began cult initiation. Will be completely unhinged by end of adventure, doing the Crooked Queen's bidding. Adela becomes his patron, taken with his dreamlike work.", met: false, chapter: "11", location: "Wickermoor", x: 350, y: 200 },
+            { id: "hilda", name: "Hilda Brom", faction: "Old Ways", role: "Huntress", secret: "Most skilled hunter and trapper in the hollow. Seems wild and unsocial at first. Called upon by the mayor and Doris to hunt criminals. Finds special kinship with the Green Queen. Has seen enough of the haunted wilds to deeply believe. May show up to help PCs elsewhere in the hollow.", met: false, chapter: "11", location: "Wickermoor", x: 60, y: 610 },
+            { id: "myrtle", name: "Myrtle Somerton", faction: "Old Ways", role: "Mayor's Wife", secret: "Wendel's wife. Lives with him and their daughter Rose. Follows the Old Ways alongside her husband.", met: false, chapter: "11", location: "Wickermoor", x: 200, y: 400 },
+            { id: "jeremiah", name: "Jeremiah Stover", faction: "Old Ways", role: "Farmer Spokesman", secret: "Tuber farmer and union representative for the valley's farmers. Dedicated to the Old Ways, the land, and fair compensation. Works as hard in his fields as in advocacy.", met: false, chapter: "11", location: "Wickermoor", x: 60, y: 480 },
+            { id: "weston", name: "Weston Murdoch", faction: "Brightsingers", role: "Pilgrim / Brightsinger Leader", secret: "Leader of the Brightsingers in Wickermoor. Repurposed the Abandoned Church as a Brightsinger chapel. Charismatic man in late twenties. Parents were criminals who died for their crimes — he was raised by a loving family. Songbirds constantly surround his home, at odds with Theodora's pigeons.", met: false, chapter: "11", location: "Wickermoor", x: 640, y: 550 },
+            { id: "joan", name: "Joan Murdoch", faction: "Brightsingers", role: "Pilgrim's Wife", secret: "Wife of Weston Murdoch. Came to Wickermoor with Weston and their children Peter and Charlotte. Part of the Brightsinger missionary family.", met: false, chapter: "11", location: "Wickermoor", x: 720, y: 540 },
+            { id: "solomon", name: "Solomon Roderick", faction: "Brightsingers", role: "Stonemason", secret: "Heavyset, heavily scarred man of 40. Cold to strangers but privately dotes on his daughter Sofia. Most skilled mason in the hollow. Single father — Sofia's mother left after she was born. Recent Brightsinger convert; makes large donations to the church and those in need.", met: false, chapter: "11", location: "Wickermoor", x: 790, y: 555 },
+            { id: "beatrice", name: "Beatrice Wells", faction: "Brightsingers", role: "Carpenter", secret: "Master carpenter. Fascinated by the twisted architecture of the Crooked House. Building a Brightsinger chapel for Weston on the Abandoned Church site. Family all dress in bright clothes and sing as they work.", met: false, chapter: "11", location: "Wickermoor", x: 860, y: 570 },
+            { id: "branden", name: "Branden Wells", faction: "Brightsingers", role: "Carpenter's Husband", secret: "Chaotic Good. Married to Beatrice Wells. Part of the devout Brightsinger Wells family. Four young children with Beatrice: Robin, Lark, Jay, Wren.", met: false, chapter: "11", location: "Wickermoor", x: 920, y: 600 },
+
+            // CHAPTER 11 — CHILDREN
+            { id: "rose", name: "Rose Somerton", faction: "Children", role: "Mayor's Daughter", secret: "Daughter of Wendel and Myrtle Somerton.", met: false, chapter: "11", location: "Wickermoor", x: 165, y: 445 },
+            { id: "charlotte_m", name: "Charlotte Murdoch", faction: "Children", role: "Pilgrim's Daughter", secret: "Daughter of Weston and Joan Murdoch.", met: false, chapter: "11", location: "Wickermoor", x: 650, y: 625 },
+            { id: "peter_m", name: "Peter Murdoch", faction: "Children", role: "Pilgrim's Son", secret: "Son of Weston and Joan Murdoch.", met: false, chapter: "11", location: "Wickermoor", x: 720, y: 620 },
+            { id: "jay", name: "Jay Wells", faction: "Children", role: "Carpenter's Child", secret: "Son of Beatrice and Branden Wells.", met: false, chapter: "11", location: "Wickermoor", x: 835, y: 625 },
+            { id: "lark", name: "Lark Wells", faction: "Children", role: "Carpenter's Child", secret: "Son of Beatrice and Branden Wells.", met: false, chapter: "11", location: "Wickermoor", x: 875, y: 640 },
+            { id: "robin", name: "Robin Wells", faction: "Children", role: "Carpenter's Child", secret: "Daughter of Beatrice and Branden Wells.", met: false, chapter: "11", location: "Wickermoor", x: 915, y: 630 },
+            { id: "wren", name: "Wren Wells", faction: "Children", role: "Carpenter's Child", secret: "Daughter of Beatrice and Branden Wells.", met: false, chapter: "11", location: "Wickermoor", x: 955, y: 625 },
+            { id: "lavender", name: "Lavender Aster", faction: "Children", role: "Baker's Daughter", secret: "Daughter of Holly Aster. Helps at the bakery when not in school. Unknown father.", met: false, chapter: "11", location: "Wickermoor", x: 470, y: 645 },
+            { id: "violet", name: "Violet Aster", faction: "Children", role: "Baker's Daughter", secret: "Daughter of Holly Aster. Helps at the bakery when not in school. Unknown father.", met: false, chapter: "11", location: "Wickermoor", x: 515, y: 645 },
+            { id: "sofia_r", name: "Sofia Roderick", faction: "Children", role: "Stonemason's Daughter", secret: "8-year-old daughter of Solomon Roderick. Assists at his shop when not in school. Mother left the village shortly after her birth.", met: false, chapter: "11", location: "Wickermoor", x: 820, y: 615 },
+            { id: "algernon", name: "Algernon Heyling", faction: "Children", role: "Antiquarian's Nephew", secret: "Nephew of Eleanor Heyling (sister's child, adopted). Often cares for Eleanor more than she cares for them.", met: false, chapter: "11", location: "Wickermoor", x: 555, y: 735 },
+            { id: "margery", name: "Margery Heyling", faction: "Children", role: "Antiquarian's Niece", secret: "Niece of Eleanor Heyling (sister's child, adopted). Left largely to own devices by eccentric aunt.", met: false, chapter: "11", location: "Wickermoor", x: 590, y: 745 },
+            { id: "sheridan", name: "Sheridan Heyling", faction: "Children", role: "Antiquarian's Niece", secret: "Niece of Eleanor Heyling (sister's child, adopted).", met: false, chapter: "11", location: "Wickermoor", x: 625, y: 740 },
+            { id: "ulf", name: "Ulf Harga", faction: "Children", role: "Siv's Younger Brother", secret: "Siv Harga's younger brother. Assists at the butcher shop when not attending school.", met: false, chapter: "11", location: "Wickermoor", x: 335, y: 755 },
+            { id: "eddie", name: "Eddie Wainwright", faction: "Children", role: "Adopted (from Murkwater Bend)", secret: "Adopted son of Wilma and Ronald Wainwright. Originally from Murkwater Bend — his birth parents went missing due to one of The Fallen.", met: false, chapter: "11", location: "Wickermoor", x: 155, y: 620 },
+            { id: "victoria_w", name: "Victoria Wainwright", faction: "Children", role: "Adopted (from Dawn's Gate)", secret: "Adopted daughter of Wilma and Ronald Wainwright. Originally from Dawn's Gate — her birth parents went missing due to one of The Fallen.", met: false, chapter: "11", location: "Wickermoor", x: 195, y: 635 },
+            { id: "zachariah", name: "Zachariah Wainwright", faction: "Children", role: "Adopted (from Foxwillow)", secret: "Adopted son of Wilma and Ronald Wainwright. Most recently adopted, originally from Foxwillow. Birth parents disappeared due to one of The Fallen.", met: false, chapter: "11", location: "Wickermoor", x: 235, y: 620 },
+
+            // CHAPTER 13 - FOXWILLOW NPCs
+            { id: "raum", name: "Raum", faction: "Foxwillow", role: "The Harvest Terror — one of The Fallen", secret: "Once the beloved scarecrow tunesmith Ol' Jericho Sticks; his construction contained a ravenous demon of secrets (Virgil). Whispers corrupted him into a fiendish crow-like fiend. Feasts on victims' flesh, souls, and secrets; strikes from a demonic dimension of infinite cornstalks; replaces prey with pumpkin-headed effigies. FALLEN: does not serve Kehlenn — acts independently. DOOMED: must die for the prophecy.", met: false, chapter: "8-13", location: "Foxwillow", x: 120, y: 900 },
+            { id: "william_lodge", name: "William Lodge", faction: "Foxwillow", role: "Tenant Farmer", secret: "Had a long-running secret affair with Martha Langtree — fathered her son Isaac (not Malachai's child). A cunning, self-interested man who sells inferior livestock to Jonah while sending better stock to Siv in Wickermoor for higher prices. Knows Jonah suspects the affair but believes he's untouchable. Dismissive of Foxwillow's superstitions. His arrogance and deceit are central to the community's fractures.", met: false, chapter: "13", location: "Foxwillow", x: 200, y: 920 },
+            { id: "martha", name: "Martha Langtree", faction: "Foxwillow", role: "Widow / Farmer", secret: "Killed her abusive husband Malachai in self-defense during a violent altercation — Adelaide witnessed the killing as a child, which broke something in her. Secret affair with William Lodge produced Isaac. Lives in constant fear of discovery. Fiercely protective of her youngest, Rosemary. Carries crushing guilt over Isaac's murder by Adelaide and feels responsible for the chain of events. A tragic figure caught between past sins and desperate love for her surviving children.", met: false, chapter: "13", location: "Foxwillow", x: 280, y: 900 },
+            { id: "adelaide_l", name: "Adelaide Langtree", faction: "Foxwillow", role: "Cultist (Chaotic Evil)", secret: "Fully under Raum's thrall. As a child, witnessed her mother Martha kill her father Malachai — the trauma shattered her. Raum's whispers found fertile ground in her broken psyche. She murdered her half-brother Isaac (William's son) by luring him into the cornfields where Raum consumed him. Continues to lure townsfolk to their deaths in the fields. Outwardly appears dutiful and quiet; inwardly, a vessel for Raum's malice. May be beyond redemption — or may have a sliver of the terrified child still inside.", met: false, chapter: "13", location: "Foxwillow", x: 360, y: 920 },
+            { id: "jonah", name: "Jonah Sawyer", faction: "Foxwillow", role: "Butcher ('Heels')", secret: "Known as 'Heels' — the village butcher. Suspected William's affair with Martha and the truth about Isaac's parentage. In a rage of jealousy and spite, cast a folk hex curse on William's fields, which spread and caused Foxwillow's agricultural blight. Now wracked with guilt as the entire community suffers for his vendetta. His daughter Liza has gone missing — likely taken by Raum — and the grief compounds his shame. A broken, guilt-ridden man who may confess if confronted with compassion.", met: false, chapter: "13", location: "Foxwillow", x: 160, y: 980 },
+            { id: "jericho", name: "Ol' Jericho Sticks", faction: "The Fallen", role: "Sentient Scarecrow / Tunesmith (before the merge)", secret: "Once a friendly, beloved member of Foxwillow's agrarian community. His construction unknowingly contained a ravenous demon of secrets (Virgil). Whispers corrupted him; consciousness consumed and merged into Raum. Tiny scraps of his kindness remain inside the fiend.", met: false, chapter: "8-13", location: "Foxwillow", x: 280, y: 1000 },
+            { id: "isaac", name: "Isaac Langtree", faction: "Foxwillow", role: "Martha's Son (deceased)", secret: "Martha's eldest son — secretly the biological child of William Lodge from their affair, not Malachai Langtree. Murdered by his half-sister Adelaide, who was under Raum's influence. Adelaide lured him into the cornfields where Raum consumed him. His death is the catalyst for much of Foxwillow's grief.", met: false, chapter: "13", location: "Foxwillow", x: 320, y: 960 },
+            { id: "rosemary", name: "Rosemary Langtree", faction: "Foxwillow", role: "Martha's Youngest Daughter", secret: "Martha's youngest child. Innocent and largely unaware of the horrors surrounding her family. Martha is fiercely protective of her — Rosemary is the one good thing Martha feels she has left after Isaac's death.", met: false, chapter: "13", location: "Foxwillow", x: 340, y: 880 },
+            { id: "liza", name: "Liza Sawyer", faction: "Foxwillow", role: "Jonah's Missing Daughter", secret: "Jonah Sawyer's daughter who has gone missing. Her disappearance is the source of Jonah's deepest anguish. Likely taken by Raum or lured into the cornfields. Jonah's folk hex curse on William's fields was partly driven by impotent rage over Liza's fate.", met: false, chapter: "13", location: "Foxwillow", x: 100, y: 960 },
+            { id: "sister_rain", name: "Sister Rain", faction: "Fold of the Patient Lady", role: "Fold Emissary / Quest Giver", secret: "A sister of the Fold of the Patient Lady. First appears at the conclusion of the Foxwillow chapter. Returns in Ch.18 as the quest-giver for Hartsblight Forest — she visited a commune of the Patient Lady north of Moonsong Lake, found it ravaged by Hartsblight, and experienced a hallucinatory vision of emerald forests. Offers each character a bottle of Harvest Brew to undertake the mission. After Gorthos's defeat, recruits missionaries to help Hartsblight Forest heal.", met: false, chapter: "13,18", location: "Wickermoor", x: 200, y: 1040 },
+
+            // CHAPTER 14 - CRIMSON MONASTERY NPCs
+            { id: "renathyr", name: "Father Renathyr", faction: "Crimson Faith", role: "The Crimson Abbot — one of The Fallen", secret: "TRUE IDENTITY: Sir Marius Renathyr, a knight-errant from another world who wandered into Druskenvald, gathered men to protect the innocent, and fell in love with a traveling priestess named Lethica Nightborne. Over the years his kindness curdled into zeal and wrath — exactly what the devil Viraxys preys upon. She set bandits on him, left him near death, then whispered as a false goddess and offered vampiric immortality in exchange for blood and service. He accepted. Returning to Lethica, his bloodthirst overtook him and he nearly fed on her; consumed by guilt, he abandoned her and wandered to Dawn's Gate. There he corrupted the small Silverbell Monastery into a blood cult over four years. Renathyr carries the sword Duchess, which he believes is sentient and divinely gifted — it is actually a conduit for Viraxys, who speaks through it and puppets him into atrocities to feed on the tormented souls. He knows Viraxys is a devil but believes himself too corrupted to return. Commands the Sanguine Hunt to kidnap and burn the faithless. FALLEN: does not serve Kehlenn. DOOMED: must die for the prophecy.", met: false, chapter: "8-14", location: "Crimson Monastery", x: 1200, y: 120 },
+            { id: "jaeger", name: "Houndmaster Jaeger", faction: "Crimson Faith", role: "Prior / Squire-turned-Night Creature", secret: "Full name: Sigmund Jaeger. Served Renathyr as his squire when the knight was still a man, raising hunting dogs to track men and monsters. He was the first person Renathyr sought out after founding the Crimson Faith, and the first to convert. Once had a loving family — abandoned them entirely when Renathyr called, taking only his hounds. He turned the dogs into batlike hybrids using blood magic. Now one of Renathyr's three priors, overseeing the Bat Hounds and Warhorses of the Sanguine Hunt. Renathyr has transformed him into a Night Creature — he falls to 0 HP normally but rises again in true monstrous form. Lives in a cabin outside the monastery walls with his kennels.", met: false, chapter: "14", location: "Crimson Monastery", x: 1280, y: 180 },
+            { id: "olaf", name: "Friar Olaf", faction: "Crimson Faith", role: "Prior / Night Creature", secret: "Full name: Friar Olaf of the Silver Bells. As a young monk, he led the original monastery — then called Silverbell Monastery, dedicated to the Patient Lady, overlooking the Silverbell River below. He and his monks tended to the infirm and outcasts. But Olaf longed for glory: he demanded payment from his charges and commissioned a great silver bell with his own name inscribed, so he would be remembered forever. When Renathyr arrived, his hunger for reverence and immortality made him trivially easy to corrupt. He was the second convert. Now a prior who leads sermons in the Sanguine Cathedral. Feared rather than beloved — a perfect foil to the adored Renathyr. He will feed on anyone who questions him if he thinks they won't be missed. Night Creature: falls to 0 HP and rises in true form. Most likely to survive and rebuild the Crimson Faith if Renathyr is slain.", met: false, chapter: "14", location: "Crimson Monastery", x: 1360, y: 140 },
+            { id: "cromwell", name: "Inquisitor Cromwell", faction: "Crimson Faith", role: "Prioress / Night Creature", secret: "Full name: Leona Cromwell. Born and raised in Dawn's Gate, learned her letters under the very shadow of Friar Olaf's monastery — and grew to despise the pompous friar. Wandered to Wickermoor, worked as a town guard, then was captured by highwaymen. Sir Marius Renathyr rescued her; she used her blade skills to slay the bandit leader and demand obedience from the surviving crew. For years she was known as Leona the Relentless, leading raids through Wickermoor Hollow. Guilt over her deeds gnawed at her. She traveled to the Crimson Monastery to repent before the knight who saved her. Father Renathyr offered the Crimson Rose's redemption — and she accepted vampiric conversion, unwilling to release the power she craved. Now prioress and head inquisitor, she leads the Sanguine Hunt with ruthless devotion. Suspicious of powerful outsiders. Night Creature: falls to 0 HP and rises in true form. If Renathyr is defeated while she is absent, she may return to revive the faith.", met: false, chapter: "14", location: "Crimson Monastery", x: 1240, y: 220 },
+            { id: "viraxys", name: "Viraxys", faction: "Cosmic", role: "Devil posing as Goddess (The Crimson Rose)", secret: "A devil who calls herself the Crimson Rose. Preys on mortals with wickedness — souls acting on evil impulses become delicious ambrosia to her. Targeted Renathyr when his kindness curdled to zeal. Posed as a dying goddess and offered him vampiric immortality; it was she who sent the bandits that nearly killed him. Now operates through the sword Duchess, speaking through it and directing Renathyr to commit depravity so she can feast on the tormented souls of the slaughtered. She dines on innocents but considers breaking a man as devoted as Renathyr her crowning achievement. If characters kill Renathyr, she speaks through the stained-glass windows of the cathedral and offers them infernal power directly — claims to be a goddess but DC 13 Wisdom/Insight reveals she is a Fiend. She feeds on the tormented souls of both the Sanguine Hunt's kills and those burned at the Night of Flames. Renathyr himself is aware Viraxys is a devil but believes himself too corrupted to escape her.", met: false, chapter: "14", location: "Crimson Monastery", x: 1280, y: 60 },
+            { id: "gareth", name: "Gareth Creed", faction: "Brightsingers", role: "Pilgrim / Prisoner", secret: "Tall, dark-haired, short-bearded man with gray eyes. Traveled with fellow Brightsinger Melina to visit the famed Silverbell Monastery bell. A stable hand in Dawn's Gate pulled him aside to whisper a secret about the village — neither was seen again. Captured by the Crimson Faith and held for burning on a Night of Flames. Weston Murdoch sent the party to find him.", met: false, chapter: "14", location: "Dawn's Gate", x: 1150, y: 200 },
+            { id: "melina", name: "Melina", faction: "Brightsingers", role: "Pilgrim / Witness", secret: "A follower of the Brightsingers who traveled with Gareth Creed to Dawn's Gate to see the beautiful bell of Silverbell Monastery. When Gareth disappeared after being taken aside by a stable hand, Melina fled the village. She reported the situation to Weston Murdoch in Wickermoor, who organized help. She knows the layout of Dawn's Gate and witnessed the strained smiles and furtive behavior of its residents.", met: false, chapter: "14", location: "Dawn's Gate", x: 1170, y: 215 },
+            { id: "lethica", name: "Lethica Nightborne", faction: "The Fallen", role: "High Priestess of the Nightmother (before her fall)", secret: "Once a high priestess of a night goddess, committed to healing the sick. Loved Sir Marius Renathyr. After he became a vampire and rejected her, she fled to the Isle of Mourn and turned to vile science fueled by a cosmic horror. Her story continues in Ch. 17 as Matron Lethica, the Weeping Widow.", met: false, chapter: "8-14", location: "Crimson Monastery", x: 1340, y: 260 },
+
+            // CHAPTER 15 - DROWNED CROSSROADS NPCs
+            { id: "mr_crossroads", name: "Mister Crossroads", faction: "Drowned Crossroads", role: "The Grinning Sinner — one of The Fallen", secret: "TRUE IDENTITY: Captain Briggsy 'The Kutlass' Kratch, once a pirate of fearsome renown who practiced hexing magic from a death spirit patron (Snake Eye Jack). Driven by greed, he tricked and imprisoned his patron, harnessing jinxcraft for himself. Now lurks in the swamps offering desperate souls their hearts' desire in bargains that always end in misery — then rips their spirits out and binds their corpses. FALLEN: does not serve Kehlenn. DOOMED: must die for the prophecy.", met: false, chapter: "8-15", location: "Drowned Crossroads", x: 400, y: 900 },
+            { id: "elias", name: "Elias Greaves", faction: "Drowned Crossroads", role: "Former Gambler (Animated Corpse)", secret: "A gambler from the living world who craved wealth and influence far beyond his station. Blessed (seemingly) by Lady Luck, he won at every gambling hall until boredom drove him to find a new challenge. Found a way to board the Ghostlight Express and traveled to Druskenvald, where he befriended Phillip and Adela. But luck runs dry in the land of the dead — his fortune spent, he played low-stakes games on the river riverboat Laughlin Lullaby. In desperation, he shook hands with Mister Crossroads. His luck instantly turned; he even won ownership of the riverboat in a poker game and renamed it Dead Man's Hand. Years of prosperity followed, but Crossroads exploited the fine print. Mister Crossroads claimed his soul, animated his walking corpse to crew the Dead Man's Hand, and hurled his spirit into the soulfire boiler to power the jinxcraft that keeps Snake Eye Jack imprisoned — a living soul from the Ghostlight Express burns bright and long. But when Adela's deal was made, a fragment of Elias's soul stirred in his withered hand, which ripped free from the corpse and crawled through the swamp seeking help against the Grinning Sinner.", met: false, chapter: "15", location: "Drowned Crossroads", x: 480, y: 940 },
+            { id: "vander", name: "Vander Boone", faction: "Drowned Crossroads", role: "The Bayou King", secret: "A prize fighter and brigand-turned-boxer, renowned throughout the swamps for his brutality. Popular and successful, but longing for real power and real respect. About a year ago he met Mister Crossroads and asked for power to rule the Drowned Crossroads — then, when the croc-folk extended his hand to seal the deal, Vander pulled back, told Crossroads he'd do it himself, and walked away. The flabbergasted Grinning Sinner swore Vander would regret it. He has not. He declared himself Bayou King, built a protection racket decked in purple-and-black uniforms, and proved a surprisingly canny leader — understanding the rogues' motivations and keeping them in balance. The people paid his taxes and he became beloved. Now Crossroads sends Undead thralls nightly to hunt him down; Vander's crew clashes with them constantly and he has retreated to a fort in Murkwater Bend. His refusal to make a dark deal is the one thing standing between the Grinning Sinner and total control of the Drowned Crossroads.", met: false, chapter: "15", location: "Drowned Crossroads", x: 560, y: 920 },
+            { id: "lyla", name: "Lyla Webb", faction: "Drowned Crossroads", role: "Priest / Chief Advisor to the Bayou King", secret: "Born to a fisherfolk family native to the Drowned Crossroads. Set off young, discovered a swamp community that worshipped Snake Eye Jack as a beneficent luck spirit, and learned their jinxcraft ways. Now an adult — a shrewd and resourceful businesswoman with contacts throughout the Crossroads and a knack for fencing stolen goods. Her skill, helpful magic, and wisdom made her widely respected. The Bayou King named her his chief advisor and emissary. She is an excellent judge of character and her primary obsession is the destruction of Mister Crossroads — she loathes that he has imprisoned her patron and twists Snake Eye Jack's power for his own sinister ends. She knows everything Vander knows and more. Has privately considered deposing Vander if he proves cruel or foolish — has not acted on this.", met: false, chapter: "15", location: "Drowned Crossroads", x: 520, y: 980 },
+            { id: "snake_eye", name: "Snake Eye Jack", faction: "Drowned Crossroads", role: "Ancient Death Spirit (Imprisoned)", secret: "An ancient death spirit — manifests as a many-armed man of shadow and bone with serpents' eyes glowing neon green and pink. Was once Briggsy Kratch's patron, granting him jinxcraft power in exchange for service. When Briggsy grew resentful, he rowed into the bayou at the Midnight Hour, tossed his hexed cutlass overboard at the old crossroads, and challenged his patron to dice. Through guile and treachery, Briggsy won and bound Snake Eye Jack in a hexed coffin, claiming his patron's full power. Jack is now imprisoned inside the coffin that serves as the dice table on the Dead Man's Hand, forced by Mister Crossroads to exert malign effects in combat. A community of swamp-dwellers worships him as a beneficent spirit of luck. Lyla Webb is his devotee. Should he break free, Briggsy's soul — traded to Jack years ago — would be tormented for all time. This fear motivates everything Mister Crossroads does.", met: false, chapter: "15", location: "Drowned Crossroads", x: 440, y: 860 },
+
+            // CHAPTER 16 - SKITTERDEEP MINE
+            { id: "stonoga", name: "Stonoga Blackstinger", faction: "Vermintoll", role: "The Centipede Hag (Middle Sister)", secret: "Middle sister of the Vermintoll Coven. Fey being from before Phillip's time. Corrupts the BODY through disease, venom, and loathsome fleshcrafting from Skitterdeep Mine. Unaware Golub intends her death as sacrifice to Kehlenn. DOOMED: even the Coven must die for the prophecy — they serve Kehlenn even after death. Has carved a living throne from a massive centipede queen's husk in the deepest chamber. Keeps three 'huskling servants' — mine workers she has transformed into centipede-human hybrids. Believes her elder sister Golub (Theodora) genuinely loves her and has no idea about the sacrifice plot. CH. 22: Stonoga merges with her sisters Golub/Theodora and Vessla in the Crooked House dungeon to form the Vermintoll Abomination — a horrific amalgam of hag-flesh serving as the chapter's climactic combat encounter. In this merged form, their individual identities dissolve into a single grotesque entity driven by Kehlenn's final demand. The Abomination represents the fulfillment of the coven's DOOMED fate.", met: false, chapter: "8-16,22", location: "Skitterdeep Mine", x: 980, y: 900 },
+            { id: "fordham_creel", name: "Fordham Creel", faction: "Unaffiliated", role: "Veteran Miner / Captive", secret: "A veteran miner who refused to leave when Stonoga's corruption began. Pretends to still be working the mine normally. Has made a pact with Stonoga — she lets him keep his mind and body in exchange for leading new victims into the mine. Consumed by guilt but sees no way out. Has a daughter, Pip Creel, in Wickermoor who thinks he simply refuses to leave the mine out of stubbornness.", met: false, chapter: "16", location: "Skitterdeep Mine", x: 995, y: 905 },
+            { id: "pip_creel", name: "Pip Creel", faction: "Children", role: "12-year-old Daughter of Fordham", secret: "Lives in Wickermoor and attends school with Finneas Trout. Leaves food at the mine entrance every week, believing her father will eventually come home. Has started hearing centipede clicking sounds in her sleep — Stonoga has begun reaching toward her psychically through her connection to Fordham.", met: false, chapter: "16", location: "Wickermoor", x: 420, y: 700 },
+            { id: "slippery_oswald", name: "Slippery Oswald", faction: "Vermintoll", role: "Vermin Familiar of Stonoga", secret: "A centipede the size of a hound with grotesquely human-like hands at the end of each appendage and an unsettling human grin. Unlike Filthy Jasper (who collects body parts), Oswald prefers to create grotesque homes out of victims — burrowing into carcasses to rearrange rotting innards, or tunneling into living hosts to corrupt and prime their bodies for fleshcrafting. Can command the squirming hordes of centipedes that crawl throughout Wickermoor Hollow.", met: false, chapter: "16", location: "Skitterdeep Mine", x: 960, y: 920 },
+
+            // CHAPTER 17 - MEMORY'S REST
+            { id: "matron_lethica", name: "Matron Lethica", faction: "Memory's Rest", role: "The Weeping Widow — one of The Fallen", secret: "TRUE IDENTITY: Lethica Nightborne, once a high priestess of a night goddess who healed the sick. Following the painful loss of her husband (Marius Renathyr's rejection), she turned to vile science fueled by a cosmic horror she summoned into Druskenvald. Oversees the gloomy sanatorium Memory's Rest on the Isle of Mourn; wipes minds with an eldritch serum and performs grotesque experiments. She maintains a psychic bond with the imprisoned White Worm in the Grotto of Tears below — it passively bolsters her in combat (removing conditions, granting temp HP, sharpening her attacks). FALLEN: does not serve Kehlenn. DOOMED: must die for the prophecy.", met: false, chapter: "8-17", location: "Memory's Rest", x: 700, y: 940 },
+            { id: "nurse_godlee", name: "Nurse Sarah Godlee", faction: "Memory's Rest", role: "Enforcer / Second-in-Command", secret: "First to accept Lethic Serum. Obsessively devoted to Lethica to the point of obsession — her private diary reveals she wishes Lethica would forget Marius and move on. Pilfers valuables from patients. Can be turned ally (DC 17 Deception/Persuasion) if the PCs offer to help Lethica forget her grief — she'll quietly instruct orderlies to look away. After Lethica's death: devastated but still craves control; leaves the sanatorium with surviving orderlies once the Serum supply runs out.", met: false, chapter: "17", location: "Memory's Rest", x: 780, y: 920 },
+            { id: "doctor_belkin", name: "Doctor Belkin", faction: "Memory's Rest", role: "Head Surgeon / Worm Disciple", secret: "Removed top of his own skull after Serum exposure. Larvae colony in his brain. Believes salvation lies in symbiosis with parasitic worms. An ardent disciple of the White Worm — after Lethica's death, becomes obsessed with tracking the White Worm to Moonsong Lake, escaping with his surgeons into the caves below the sanatorium rather than face capture.", met: false, chapter: "17", location: "Memory's Rest", x: 860, y: 940 },
+            { id: "hugo", name: "Hugo", faction: "Memory's Rest", role: "Ward / Bodyguard", secret: "Born of cursed fomorian bloodline. First experiment of Lethica's alchemy. Three eyes sewn shut — opens them in battle as his 'Unleashed Eyes' trait. Fragments of sympathy survive beneath the monstrous exterior. Can be redeemed after Lethica's death: three successful DC 20 Charisma (Persuasion) checks (Advantage if no damage is dealt to Hugo on that turn) calm him from grief-rage into sorrow. A man trapped in a monster, capable of choosing differently.", met: false, chapter: "17", location: "Memory's Rest", x: 740, y: 1000 },
+            { id: "white_worm", name: "The White Worm", faction: "Cosmic", role: "Imprisoned Eldritch Horror", secret: "An ancient cosmic entity of unknowable power, chained in the Grotto of Tears beneath Memory's Rest Sanatorium. Lethica harvests its ichor (Unrefined Ichor) as the base ingredient of the Lethic Serum. Though immobilized and chained, its alien mind maintains a psychic bond with Lethica — passively bolstering her in combat through psionic bursts (removing conditions, granting temp HP, sharpening attack rolls). When Lethica dies and the bond is severed, it breaks free and flees to the depths of Moonsong Lake to recover its strength. Referenced again in Ch. 26.", met: false, chapter: "17", location: "Memory's Rest", x: 660, y: 1060 },
+            { id: "amos_dority", name: "Amos Dority", faction: "Unaffiliated", role: "Wickermoor Villager", secret: "A Wickermoor resident with a cousin who was admitted to Memory's Rest Sanatorium and subjected to Lethica's experiments. Among the most grateful if the party rescues surviving patients from Memory's Rest. Coordinates community gratitude and relief efforts for returned patients.", met: false, chapter: "17", location: "Wickermoor", x: 500, y: 780 },
+
+            // CHAPTER 18 - HARTSBLIGHT
+            { id: "gorthos", name: "Gorthos", faction: "Hartsblight", role: "The Beast of Blight — one of The Fallen", secret: "TRUE IDENTITY: Farryn, a young antlered satyr who once devoted her life to tending the Greenwood. Fell in love with Gwenna, a human worshiper of the Patient Lady from Wickermoor. When Gwenna was killed by a Crooked Queen-twisted wolf monstrosity, Farryn followed the call of a dead fey god of decay into the forest's heart, consuming the god's rotting corpse and becoming a massive, putrid abomination. Blighted the entire woodland; now spreads rot and decay through a circle of twisted satyr druids. Speaks through blighted creatures and corpses throughout the forest. Seeks the 'Emerald Rebirth' — the total decay of all life in Druskenvald so it can restart in a pure green state where she might see Gwenna again. FALLEN: does not serve Kehlenn. DOOMED: must die for the prophecy.", met: false, chapter: "8-18", location: "Hartsblight Forest", x: 1050, y: 1000 },
+            { id: "gwenna", name: "Gwenna", faction: "Fold of the Patient Lady", role: "Farryn's Lost Love (Deceased / Transformed)", secret: "A young human woman from Wickermoor Village who worshipped the Patient Lady and believed nature's harmony could overcome the Wytchwood's witchcraft. Ventured into the Greenwood and fell in love with the satyr druid Farryn. Killed less than a year later by a wolf monstrosity twisted by the Crooked Queen. Her death drove Farryn to become the Beast of Blight. Her body, placed by Farryn into the sacred wellspring as an offering, corrupted the waters and seeded the Hartsblight. After years submerged, her flesh has merged with fungus into a mindless abomination — the Festerhulk that guards the Befouled Wellspring. The many wooden effigies throughout Hartsblight Forest are all carved in her image.", met: false, chapter: "18", location: "Hartsblight Forest", x: 1120, y: 1060 },
+            { id: "halden_wreath", name: "Halden Wreath", faction: "Unaffiliated", role: "Missing Villager (Deceased)", secret: "A man from Wickermoor Village obsessed with tales of archfey, particularly the Tall Man (a fabled archfey said to have once danced through the Greenwood before the Hartsblight claimed it — see Ch. 26). He ventured alone into Hartsblight Forest to seek the Tall Man and was killed by a pair of blighted owlbears in an unwitting sacrifice to Gorthos. His half-eaten, fungus-covered corpse slumps against a tree in the Noxious Hollow, used as a conduit by Gorthos to speak with intruders. The owlbears that killed him continue to mimic his screams to lure prey.", met: false, chapter: "18", location: "Hartsblight Forest", x: 950, y: 1060 },
+
+            // CHAPTER 19 - MAIDENMIST
+            { id: "yorgrim", name: "Yorgrim", faction: "Maidenmist", role: "The Chained Reaper — last of The Fallen", secret: "Was a seer for the Shadestone Clan orcs, communing with spirits and performing burial rites. Was deceived by his chieftain into performing a necromantic ritual that slaughtered his entire community and annihilated their souls — denying them any afterlife. Took vengeance but felt only hollow victory. Etched every fallen orc's name on a gravestone he chained to himself as lifelong penance. Died under the crushing weight but his spirit refused to yield — arrived in Druskenvald as a ghost, still bound by the gravestone. Made five unlikely companions: Ol' Jericho Sticks, Sir Marius Renathyr, Captain Briggsy Kratch, Lethica Nightborne, and Farryn of the Greenwood. All six offered soul fragments to kindle balefire beacons in the sepulcher — binding Yorgrim to the cemetery forever as its warden. Never saw his friends again after. Watched each become a Fallen in turn, their balefire beacons dimming one by one. The LAST to fall: doomed to become the Chained Reaper from incessant corruption of the shroud-gibbering spirits he guards. FALLEN: does not serve Kehlenn. DOOMED: must die for the prophecy. Upon defeat, his final rite must be performed to seal the Shroud tear forever and let him rest.", met: false, chapter: "8-19", location: "Maidenmist Cemetery", x: 1140, y: 980 },
+            { id: "isolde", name: "Isolde", faction: "Maidenmist", role: "Guardian Spirit (Grim)", secret: "A grim — a type of guardian spirit that watches over burial sites and can take the form of any animal. Manifests as a black hound with bright white eyes, carrying a Hooded Lantern lit with a spark of Yorgrim's soul. Unlike Yorgrim, she is NOT permanently bound to the cemetery's interior and CAN exit its cold iron gates to walk beyond its borders. Has served as the primary messenger between Yorgrim and Mori Shade for years. Possesses supernatural intuition — senses that Yorgrim is suffering under the Shroud's pressure and is close to breaking. After Yorgrim's defeat: mourns his loss but continues her eternal duty bound to the cemetery, awaiting the next soul brave enough to take up the sexton's mantle. Approaches the characters with grateful licks after the Shroud tear is sealed, guiding them to the Shadestone Sanctuary for a Long Rest.", met: false, chapter: "19", location: "Maidenmist Cemetery", x: 1200, y: 1000 },
+
+            // CHAPTER 20 - ROVING ROOKERY
+            { id: "peeping_albert", name: "Peeping Albert", faction: "Vermintoll", role: "Pigeon Familiar — Golub's Chief Spy", secret: "Golub's pigeon familiar — a pudgy, unsettling bird with a wrinkled bald head, human-like ears, and hands instead of talons. Serves as Golub's most precious 'child' and chief spy. Gains sick satisfaction from peeping on the townsfolk of Wickermoor Village and listening in on conversations, eagerly awaiting Golub's praise when he reports back. Has a puffed-up superiority complex, looking down on his familiar counterparts Filthy Jasper and Slippery Oswald — sharing Golub's disdain for the weasel and centipede hags. Specifically scouts young women with lilac eyes for Golub's next disguise — currently targeting Geneva Fairchild. While not spying, nests among the abandoned parcels and letters in the Walking Dovecote's ground floor. Dies when Golub is slain (familiar death bond).", met: false, chapter: "20", location: "Wickermoor", x: 880, y: 480 },
+
+            // CHAPTER 21 - FOOL'S DAY
+            { id: "man_in_marble", name: "The Man in Marble", faction: "Unaffiliated", role: "Awakened Stone Sentinel of the Silent Church", secret: "A mythical protector carved in stone during a long-lost, brighter age — a knight eight feet tall with a scornful grimace. Awakened by holy power to defend Wickermoor Village against the supernatural evil of Chuckles's Festival of Fools. Channels holy power that renders the Lord of Fools powerless within the abandoned church. Speaks Common and has Intelligence 14 (uses Stone Golem stats). Cannot leave the church, but protects any forced revelers delivered to him — suppressing Chuckles's enchantment as long as they remain inside. Allows characters to take a Long Rest within as if no time passes outside. Unbeknownst to Weston Murdoch (the church keeper), the Man in Marble has always been present but dormant.", met: false, chapter: "21", location: "Wickermoor", x: 430, y: 750 },
+            { id: "chuckles", name: "Chuckles", faction: "Cosmic", role: "The Sacrificial Fool — Lord of Fools", secret: "Once mortal: 'Chuckles the Great Fool,' leader of a starving troupe of seven performers — himself (flag-bearer), Bjorn the Horned Bear, Apia the Queen Bee, Chateau the Dancing Manor, Libro the Singing Tome, Cloche the Chiming Bell, and Cicogna the Stilted Stork. The Crooked Queen lured the desperate Chuckles to the Horned King, who asked: 'Anything? Forever?' Chuckles answered yes — and sealed his doom. Now nothing more than a spirit trapped as the Horned King's malevolent jester, yearning for death's sweet release. TRUE FORM: a grotesque balloon with a leering clown's face atop a maypole, draped in multicolored ribbons; projects a puppet-like jester illusion to interact with mortals. Uses Scrying to observe the characters. Has arranged for himself to be the FINAL SACRIFICE needed for the Horned King's return — his death will prepare the Horned King's spirit for incarnation through Phillip Druskenvald, simultaneously releasing Chuckles from his cursed servitude. DOOMED: must die for the prophecy.", met: false, chapter: "8-21", location: "Wickermoor", x: 650, y: 160 },
+
+            // CAMPAIGN-WIDE MAJOR NPCs
+            { id: "kehlenn", name: "Kehlenn", faction: "Cosmic", role: "The Crooked Queen (Archfey)", secret: "Primordial fey goddess who CREATED Druskenvald. Was the Green Queen — tended an afterlife of reincarnation into pure nature (brutal, short lives as flora/fauna). Phillip usurped her realm; she crawled beneath a single tree in the Wytchwood, her essence compressed into trunk and branch. Slumbered for eons, reabsorbing the valley's power. Hatred twisted her into the Crooked Queen. Worshipped unknowingly as the 'Green Queen' by Old Ways followers. Orchestrates the prophecy: all 6 Fallen + Chuckles + Vermintoll Coven + Crooked Man + Phillip & Adela must die for her rebirth. CH. 24: Her true seat is the barrow beneath the Crooked Tree at the heart of the Wytchwood — an ancient burial mound glowing with campfire-colored light from her skeletal remains, which are intertwined with roots and covered in green moss. She does not speak through the skeleton; she speaks through the roots and walls of the barrow itself. Her voice is raspy and crackling; her words are bitter and cruel. She is honest with characters about her history and her apocalyptic goals — she no longer needs subterfuge. Uses the Crooked Hare as her familiar and Wytchwood emissary. Transforms Phillip Druskenvald into the Horned King when his suffering peaks. Commands the Horned King through Phase 1 and Phase 2 of the final battle; her influence manifests as Crooked Effigies, Grasping Roots, and a Moonlight Dirge. After the Horned King falls, she is weakened but still present in the Crooked Tree. DEFEATED/BOUND: Adela's ember ignites the Crooked Tree; the sacrificial ritual severs Kehlenn's last bonds to Druskenvald and imprisons her within the Crooked Moon forever, fated to look down impotently on the world she so bitterly hates.", met: false, chapter: "8,24", location: "The Wytchwood", x: 1200, y: 300 },
+            { id: "horned_king", name: "The Horned King", faction: "Cosmic", role: "Fledgling God of Sin", secret: "Woven by Kehlenn from Phillip's siphoned sinful essence — the darkness, desire, and fear-driven greed that Phillip brought to her once-green kingdom. Enormous black goat with three blood-red eyes. Incorporeal fiendish spirit bound to the Wytchwood. His sinful power spreads through the Hollow, tempting mortals to sign their names in his book. Each fallen mortal brings Kehlenn closer to freedom. The Fallen were his greatest victory — he plied the sin in their hearts until they destroyed themselves. Seeks incarnation through Phillip's downfall. CH. 24: Stalks the characters through the Wytchwood as an incorporeal presence — glimpsed as a bloody eye, shaggy black fur, a jagged horn — whispering temptations tailored to each character's deepest desires. Never fully reveals himself until Encounter 5 ('Live Deliciously'), where he makes his final offer: a Wish spell and a Dark Bargain in exchange for turning against Kehlenn's enemies. Characters who accept are cursed to deal half damage to him and his minions. Upon Phillip's consumption by the Crooked Tree, the Horned King manifests in his final form: a 30-foot Gargantuan fiend with six twisted horns, enormous bat wings, a split lion's tail, dragon maw, and three ruby-red eyes — bellowing apocalyptically. DESTROYED: when defeated, his flesh shrinks and contorts; for a moment Phillip's face is visible before the body erupts in gore, leaving only a simple goat skull.", met: false, chapter: "8,24", location: "The Wytchwood", x: 1280, y: 340 },
+            { id: "vessla", name: "Vessla Browntooth", faction: "Vermintoll", role: "The Weasel Hag (Youngest Sister)", secret: "Youngest of the Vermintoll Coven. Fey being from before Phillip's time. Corrupts the SOUL through wicked witchcraft and twisted dreams from the attic of the Crooked House. Already slain (Jasper's mistress). In Chapter 22, her Echo manifests in Kehlenn's nightmare realm—a psychic residue animated by nightmare magic, not a true consciousness. The Echo remembers nothing of Filthy Jasper or the Vermintoll sisters, speaks in riddles, and attempts to bargain with the party but cannot be permanently destroyed within the dreamscape. Serves as foreshadowing of her nature. Her familiar was Filthy Jasper. DOOMED: even the Coven must die for the prophecy — they serve Kehlenn even after death.", met: false, chapter: "8-12,22", location: "Crooked House", x: 860, y: 260 },
+
+            // CHAPTER 22 — THE CROOKED NIGHTMARE
+            { id: "patrick_mourne", name: "Patrick Mourne", faction: "Brightsingers", role: "Trapped Pilgrim / Dreamer", secret: "A Brightsingers pilgrim who wandered into the Wytchwood and became trapped in a nightmare loop. Weston Murdoch's cousin. Has been screaming the same prayer for what feels like years. Physically dead for three weeks—his body lies in the Wytchwood—but his consciousness is imprisoned in Kehlenn's nightmare. If freed, his spirit can pass on. Weston does not yet know Patrick came to Wickermoor.", met: false, chapter: "22", location: "The Wytchwood", x: 1240, y: 320 },
+            { id: "lantern_keeper", name: "The Lantern Keeper", faction: "Fold of the Patient Lady", role: "Guide Through the Nightmare", secret: "A mysterious figure who appears in Kehlenn's nightmare realm as a guide. Appears as an old woman carrying a lantern filled with trapped moths. Actually the Patient Lady herself, or a fragment of her essence—will not admit this. Gives cryptic guidance about the prophecy and hints that she has been watching the hollow since before Phillip arrived. Part of the Fold of the Patient Lady faction.", met: false, chapter: "22", location: "The Wytchwood", x: 1260, y: 300 },
+
+            // CHAPTER 23 — WICKER'S VIGIL
+            // CHAPTER 24 — THE CROOKED TREE
+            { id: "crooked_hare", name: "The Crooked Hare", faction: "Cosmic", role: "Kehlenn's Wytchwood Familiar", secret: "Kehlenn's familiar — a large black hare with gnarled antlers, feathered wings, and sharp fangs. Bound to the confines of the Wytchwood and cannot leave. The Crooked Queen sees through its eyes and speaks with her raspy, crackling voice through its mouth. In Encounter 1 ('A Familiar Presence'), the Crooked Hare appears across a twisted creek, watching the characters without blinking. If approached or attacked, Kehlenn's voice shrieks through it before it leaps forward and detonates in a 15-foot-radius sphere of putrid gore (DC 17 Dex save, 33 necrotic damage + Bane for 8 hours on failure). When destroyed, it leaves behind Phillip's broken silver pocket watch among the gore.", met: false, chapter: "24", location: "The Wytchwood", x: 1220, y: 290 },
+
+            // CHAPTER 25 — EPILOGUE
+            { id: "virgil", name: "Virgil", faction: "Unaffiliated", role: "Wandering Stranger — Foxwillow Unifier", secret: "A one-legged stranger from beyond the valley who arrives in Foxwillow in the aftermath of the Crooked Queen's defeat. When strife and doubt begin seeping back into the once-cheery farming community, Virgil appears seemingly from nowhere and unites the Foxwillow folk around a god of the four winds — restoring the fellowship that had been shattered by the secrets unearthed during the Crow Fields tragedy. His true origins, his connection to the four winds, and whether he is entirely mortal are left deliberately open. A potential future plot hook for continued play at higher tiers.", met: false, chapter: "25", location: "Foxwillow", x: 280, y: 1040 },
+
+            { id: "rowan", name: "Rowan", faction: "Old Ways", role: "First Sacrifice — The Legend of Rowan's Rise", secret: "A historical figure from Wickermoor's founding myth — the first mortal willingly sacrificed to Kehlenn at the standing stones now called Rowan's Rise. According to legend, Rowan was a young villager who offered themselves to bind the Green Queen's dark hunger so that Wickermoor could exist in safety. In Ch. 23, the standing stones remember Rowan: the ritual site is named for them, and the Wicker Man sacrifice reenacts this founding bargain. Rowan's sacrifice was not freely given — it was extracted by Kehlenn's manipulation, and the 'safety' of Wickermoor was always conditional on further offerings. The legend is propaganda; the truth is that Kehlenn has demanded blood from this spot in every age. Adela's sacrifice in Ch. 23 mirrors Rowan's exactly. CH. 24: Kehlenn weaponizes Rowan's image in the Wytchwood — Encounter 4 ('Her Limbs Are Thrawn') features Maidenwood trees projecting perfect facsimiles of Rowan as lures, each begging for help finding her lost locket. The false Rowans speak truthfully about Kehlenn and Rowan's history but are designed to draw characters into ambush range. The facsimile of Rowan is described as a young woman with dark hair in a white sleeping gown. Among Kehlenn's grisly trophies in the barrow: a small oval portrait of Rowan's beloved sister.", met: false, chapter: "23,24", location: "Wickermoor", x: 620, y: 760 },
+
+            // CHAPTER 1 — CRESCENT COURT (Province Rulers)
+            { id: "elder_gallows", name: "Elder Gallows", faction: "Crescent Court", role: "Lord of Ardengloom", secret: "Rules the blighted province of Ardengloom. A gnarled and ancient figure whose justice is swift and final.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 100 },
+            { id: "narcissa_voss", name: "Headmistress Narcissa Voss", faction: "Crescent Court", role: "Lady of Astramar", secret: "Rules the arcane academy-province of Astramar. Brilliant, imperious, and deeply secretive about her research.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 200 },
+            { id: "molder_underfoot", name: "Doctor Molder Underfoot", faction: "Crescent Court", role: "Lord of Bubonia", secret: "Rules the plague-scarred province of Bubonia. A gnomish physician obsessed with disease and cure in equal measure.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 300 },
+            { id: "mr_scratch", name: "Ol' Mister Scratch", faction: "Crescent Court", role: "Lord of Chernabos (Devil)", secret: "A devil who rules Chernabos openly. Father of Sister Malignance. His province is a place of infernal bargains and dark contracts.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 400 },
+            { id: "charlotte_heady", name: "Charlotte Heady", faction: "Crescent Court", role: "The Iron Maiden — Lady of Edwardia", secret: "Rules Edwardia with an iron fist. A militant and uncompromising leader. Her province is a fortress.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 500 },
+            { id: "methuselah", name: "Methuselah", faction: "Crescent Court", role: "Lord of Enoch (Cat-Man)", secret: "A mysterious cat-man who rules the twilight province of Enoch. Ageless and enigmatic. Speaks in riddles.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 600 },
+            { id: "catrina_sweet", name: "Catrina the Sweet", faction: "Crescent Court", role: "Lady of Kalero (Relicborn)", secret: "A relicborn who rules the festival province of Kalero. Joyful exterior masks centuries of sorrow and loss.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 700 },
+            { id: "xanatep", name: "God King Xanatep", faction: "Crescent Court", role: "Lord of Nerukhet (Silkborn)", secret: "A silkborn pharaoh who rules the desert province of Nerukhet. Ancient, vain, and obsessed with immortality.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 800 },
+            { id: "ephraim_wake", name: "Captain Ephraim Wake", faction: "Crescent Court", role: "Lord of Olmarsh (Deepborn Ghost)", secret: "A deepborn ghost captain who rules the drowned marshlands of Olmarsh. Commands a spectral fleet from beneath the waves.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 900 },
+            { id: "archbishop_renault", name: "Archbishop Danton Alexandre Renault", faction: "Crescent Court", role: "Lord of Pholsense", secret: "Rules the holy province of Pholsense. A pious man — or so it appears. Mother Midnight operates openly in his province.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 1000 },
+            { id: "blinski", name: "Blinski II", faction: "Crescent Court", role: "Lord of Picco (Automaton)", secret: "A clockwork automaton who rules the toymaker province of Picco. The original Blinski is long dead; this is his mechanical successor.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 1100 },
+            { id: "sapphira", name: "Wyrm Queen Sapphira", faction: "Crescent Court", role: "Lady of Syndramas (Skeletal Dragon)", secret: "A skeletal dragon who rules the mountain province of Syndramas. Ancient and terrible, she guards hoards of forgotten knowledge.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 1200 },
+            { id: "tazri", name: "Tazri Swampcaller", faction: "Crescent Court", role: "Lord of Zulrogg (Bogborn)", secret: "A bogborn shaman who rules the swamp province of Zulrogg. Deeply connected to the land's primal, rotting magic.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1500, y: 1300 },
+
+            // CHAPTER 1 — SISTERS OF THE MIDNIGHT COVEN
+            { id: "mother_midnight", name: "Mother Midnight", faction: "Midnight Coven", role: "Coven Matron (Pholsense)", secret: "The matron of the Sisters of the Midnight Coven. Resides in Pholsense under the Archbishop's nose — or with his blessing. Commands all 13 Sisters across the provinces.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 1000 },
+            { id: "sister_silhouette", name: "Sister Silhouette", faction: "Midnight Coven", role: "Coven Sister (Ardengloom)", secret: "The Midnight Coven's agent in Ardengloom. Operates in Elder Gallows' shadow.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 100 },
+            { id: "sister_effigy", name: "Sister Effigy", faction: "Midnight Coven", role: "Coven Sister (Astramar)", secret: "The Midnight Coven's agent in Astramar. Lurks within the arcane halls of Narcissa Voss's academy.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 200 },
+            { id: "sister_homunculus", name: "Sister Homunculus", faction: "Midnight Coven", role: "Coven Sister (Bubonia)", secret: "The Midnight Coven's agent in Bubonia. Thrives amid the plagues and experiments of Doctor Underfoot's domain.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 300 },
+            { id: "sister_malignance", name: "Sister Malignance", faction: "Midnight Coven", role: "Coven Sister (Chernabos) — Eldest Daughter of Scratch", secret: "Ol' Mister Scratch's eldest daughter. Her infernal heritage makes her one of the most dangerous Sisters.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 400 },
+            { id: "sister_serenade", name: "Sister Serenade", faction: "Midnight Coven", role: "Coven Sister (Edwardia)", secret: "The Midnight Coven's agent in Edwardia. A songstress whose melodies carry dark enchantments.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 500 },
+            { id: "sister_nightmare", name: "Sister Nightmare", faction: "Midnight Coven", role: "Coven Sister (Enoch)", secret: "The Midnight Coven's agent in Enoch. Haunts the twilight realm of Methuselah.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 600 },
+            { id: "sister_playtime", name: "Sister Playtime", faction: "Midnight Coven", role: "Coven Sister (Kalero)", secret: "The Midnight Coven's agent in Kalero. Hides dark purpose behind festive masks and children's games.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 700 },
+            { id: "sister_hourglass", name: "Sister Hourglass", faction: "Midnight Coven", role: "Coven Sister (Nerukhet)", secret: "The Midnight Coven's agent in Nerukhet. Deals in time, memory, and ancient curses beneath the desert sands.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 800 },
+            { id: "sister_fathom", name: "Sister Fathom", faction: "Midnight Coven", role: "Coven Sister (Olmarsh)", secret: "The Midnight Coven's agent in Olmarsh. Dwells in the drowned depths alongside Captain Wake's spectral fleet.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 900 },
+            { id: "sister_antic", name: "Sister Antic", faction: "Midnight Coven", role: "Coven Sister (Picco)", secret: "The Midnight Coven's agent in Picco. A trickster who hides among the toymaker province's clockwork wonders.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 1100 },
+            { id: "sister_howl", name: "Sister Howl", faction: "Midnight Coven", role: "Coven Sister (Syndramas)", secret: "The Midnight Coven's agent in Syndramas. Her cries echo through the mountains alongside Sapphira's roar.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 1200 },
+            { id: "sister_gizzard", name: "Sister Gizzard", faction: "Midnight Coven", role: "Coven Sister (Zulrogg)", secret: "The Midnight Coven's agent in Zulrogg. Festers in the bogs alongside Tazri Swampcaller.", met: false, chapter: "1", location: "Druskenvald Provinces", x: 1750, y: 1300 },
+
+        ];
+
+        const links = [
+            // Original Druskenvalds
+            { source: "phillip", target: "adela", type: "married" },
+            { source: "phillip", target: "vagrant", type: "professional" },
+            { source: "adela", target: "lenore", type: "patron", label: "Dark Deal" },
+            { source: "phillip", target: "somerton", type: "tension", label: "Estate 'gift'" },
+
+            // Cult structure
+            { source: "randall", target: "baltus", type: "secret", label: "Cult alliance" },
+            { source: "randall", target: "somerton", type: "manipulates", label: "Planted estate gift" },
+            { source: "randall", target: "thomasin", type: "manipulates", label: "Recruiting" },
+            { source: "thomasin", target: "sly", type: "ally", label: "Gifted vest; custom order pending" },
+            { source: "randall", target: "jasper", type: "secret", label: "Vermintoll serve hags" },
+            { source: "baltus", target: "ronald", type: "professional", label: "Employs (unaware)" },
+            { source: "baltus", target: "wilma", type: "professional", label: "Employs (unaware)" },
+            { source: "randall", target: "lenore", type: "tension", label: "Treated her wounds" },
+
+            // Romance
+            { source: "wick", target: "finneas", type: "romantic", label: "Mutual (unconfessed)" },
+
+            // Fold / Patient Lady
+            { source: "siv", target: "oakum", type: "professional", label: "Works together" },
+            { source: "marianna", target: "alda", type: "tension", label: "Alda is rude to her" },
+
+            // Crooked House
+            { source: "jasper", target: "sly", type: "tension", label: "Stole hat, left tooth" },
+            { source: "jasper", target: "walter", type: "secret" },
+            { source: "jasper", target: "gilly", type: "secret" },
+            { source: "jasper", target: "dani", type: "secret", label: "Dani hears things" },
+            { source: "walter", target: "gilly", type: "married" },
+            { source: "walter", target: "dani", type: "family" },
+            { source: "gilly", target: "dani", type: "family" },
+
+            // Law
+            { source: "doris", target: "howie", type: "professional" },
+            { source: "doris", target: "alda", type: "ally", label: "Familiar rapport" },
+            { source: "somerton", target: "doris", type: "professional", label: "Mayor → Constable" },
+
+            // Information web
+            { source: "eleanor", target: "randall", type: "professional", label: "She documents everything" },
+            { source: "alda", target: "finneas", type: "professional", label: "He rooms at her inn" },
+            { source: "theodora", target: "geneva", type: "professional" },
+
+            // Newcomers vs Old Ways
+            { source: "eleanor", target: "somerton", type: "tension", label: "Skeptic vs traditionalist" },
+
+            // Holly's dilemma
+            { source: "holly", target: "randall", type: "tension", label: "Knows about cult; die or join?" },
+
+            // Secret creatures
+            { source: "theodora", target: "jasper", type: "secret", label: "Both serve dark powers" },
+
+            // Party connections
+            { source: "phillip", target: "sly", type: "ally", label: "Gifted hat" },
+
+            // SESSION — Observed interactions
+            { source: "crashy", target: "eleanor", type: "tension", label: "Phantom wolf; telepathy; middle finger" },
+            { source: "sly", target: "eleanor", type: "secret", label: "She sketched him; he reclaimed it" },
+            { source: "sly", target: "doris", type: "professional", label: "5 gold tip for errand" },
+            { source: "adela", target: "randall", type: "tension", label: "Snapped at his dramatic remark" },
+            { source: "baltus", target: "lenore", type: "tension", label: "Outsiders shouldn't interfere (public)" },
+            { source: "sly", target: "phillip", type: "secret", label: "Asked about a dark bargain; Phillip: 'not the time, handsome'" },
+            { source: "alda", target: "lenore", type: "ally", label: "Hosted at inn" },
+            { source: "alda", target: "sly", type: "ally", label: "Hosted at inn" },
+            { source: "alda", target: "damp", type: "ally", label: "Hosted at inn" },
+            { source: "alda", target: "dankhoot", type: "ally", label: "Hosted at inn" },
+            { source: "alda", target: "crashy", type: "ally", label: "Hosted at inn" },
+
+            // Chapter 13 Foxwillow
+            { source: "jericho", target: "raum", type: "identity", label: "Became Raum" },
+            { source: "raum", target: "adelaide_l", type: "manipulates", label: "Controls her" },
+            { source: "william_lodge", target: "martha", type: "romantic", label: "Secret affair" },
+            { source: "martha", target: "adelaide_l", type: "family", label: "Mother-daughter" },
+            { source: "jonah", target: "william_lodge", type: "tension", label: "Cursed his fields" },
+            { source: "william_lodge", target: "siv", type: "professional", label: "Sells livestock" },
+
+            // Chapter 13 — Foxwillow Relationship Chart (enriched)
+            { source: "martha", target: "isaac", type: "family", label: "Mother-son (William is true father)" },
+            { source: "martha", target: "rosemary", type: "family", label: "Mother-daughter (protective)" },
+            { source: "william_lodge", target: "isaac", type: "secret", label: "Biological father" },
+            { source: "adelaide_l", target: "isaac", type: "tension", label: "Murdered him (lured to Raum)" },
+            { source: "adelaide_l", target: "martha", type: "family", label: "Daughter (witnessed father's death)" },
+            { source: "jonah", target: "liza", type: "family", label: "Father — missing daughter" },
+            { source: "raum", target: "liza", type: "manipulates", label: "Likely took her" },
+            { source: "raum", target: "william_lodge", type: "tension", label: "Fields are Raum's hunting ground" },
+            { source: "sister_rain", target: "raum", type: "tension", label: "Arrives after his defeat" },
+
+            // Chapter 14 Crimson Faith
+            { source: "renathyr", target: "viraxys", type: "serves", label: "Unknowing puppet" },
+            { source: "renathyr", target: "jaeger", type: "professional", label: "Sired as vampire" },
+            { source: "renathyr", target: "olaf", type: "professional", label: "Sired as vampire" },
+            { source: "renathyr", target: "cromwell", type: "professional", label: "Rescued and sired" },
+            { source: "cromwell", target: "olaf", type: "tension", label: "Fled his teachings" },
+            { source: "renathyr", target: "lethica", type: "romantic", label: "Former lovers" },
+            { source: "melina", target: "gareth", type: "ally", label: "Traveled to Dawn's Gate together" },
+            { source: "melina", target: "weston", type: "professional", label: "Fled to Murdoch for help" },
+
+            // Chapter 15 Drowned Crossroads
+            { source: "mr_crossroads", target: "snake_eye", type: "manipulates", label: "Imprisoned him" },
+            { source: "mr_crossroads", target: "elias", type: "manipulates", label: "Stole his soul" },
+            // { source: "mr_crossroads", target: "adela", type: "tension", label: "Cursed her arm" }, // Ch.15 — deal not yet made
+            { source: "vander", target: "mr_crossroads", type: "tension", label: "Refused deal" },
+            { source: "lyla", target: "vander", type: "ally", label: "Chief advisor" },
+            { source: "lyla", target: "snake_eye", type: "patron", label: "Worships" },
+            { source: "elias", target: "phillip", type: "ally", label: "Friends from Express" },
+            { source: "adela", target: "elias", type: "ally", label: "Old friends from the Express" },
+
+            // Vermintoll/Hag links
+            { source: "theodora", target: "stonoga", type: "secret", label: "Sisters (Golub betraying)" },
+            { source: "theodora", target: "vessla", type: "secret", label: "Sisters" },
+            { source: "stonoga", target: "vessla", type: "family", label: "Sisters" },
+            { source: "theodora", target: "peeping_albert", type: "family", label: "Familiar" },
+            { source: "vessla", target: "jasper", type: "patron", label: "Her familiar" },
+
+            // Chapter 16 - Skitterdeep Mine
+            { source: "fordham_creel", target: "stonoga", type: "serves", label: "Pact — leads victims" },
+            { source: "pip_creel", target: "fordham_creel", type: "family", label: "Daughter" },
+            { source: "pip_creel", target: "finneas", type: "ally", label: "Classmates" },
+            { source: "slippery_oswald", target: "stonoga", type: "serves", label: "Familiar" },
+
+            // Chapter 17 Memory's Rest
+            { source: "lethica", target: "matron_lethica", type: "identity", label: "Same person" },
+            { source: "matron_lethica", target: "nurse_godlee", type: "professional", label: "Commands" },
+            { source: "matron_lethica", target: "doctor_belkin", type: "professional", label: "Commands" },
+            { source: "matron_lethica", target: "hugo", type: "patron", label: "First experiment" },
+            { source: "matron_lethica", target: "white_worm", type: "manipulates", label: "Imprisons; harvests ichor for Serum" },
+            { source: "doctor_belkin", target: "white_worm", type: "serves", label: "Devoted disciple of the Worm" },
+
+            // Chapter 18 - Hartsblight
+            { source: "gorthos", target: "gwenna", type: "romantic", label: "Lost love; drives Emerald Rebirth" },
+
+            // Maidenmist links (Ch. 19)
+            { source: "yorgrim", target: "mori", type: "ally", label: "Connected through Isolde" },
+            { source: "yorgrim", target: "isolde", type: "ally", label: "Sole companion" },
+            { source: "isolde", target: "mori", type: "professional", label: "Cemetery messenger" },
+
+            // The Fallen connections
+            { source: "yorgrim", target: "jericho", type: "ally", label: "Former companions (Fallen)" },
+            { source: "yorgrim", target: "renathyr", type: "ally", label: "Former companions (Fallen)" },
+            { source: "yorgrim", target: "mr_crossroads", type: "ally", label: "Former companions (Fallen)" },
+            { source: "yorgrim", target: "lethica", type: "ally", label: "Former companions (Fallen)" },
+            { source: "yorgrim", target: "gorthos", type: "ally", label: "Former companions (Fallen)" },
+
+            // Cosmic/Kehlenn
+            { source: "kehlenn", target: "horned_king", type: "patron", label: "Created him" },
+            { source: "kehlenn", target: "theodora", type: "serves", label: "Promised elevation" },
+            { source: "kehlenn", target: "chuckles", type: "serves", label: "Bargained servitude" },
+            { source: "kehlenn", target: "adela", type: "manipulates", label: "Soul is final sacrifice" },
+            { source: "horned_king", target: "phillip", type: "manipulates", label: "Seeks to possess" },
+            { source: "kehlenn", target: "phillip", type: "tension", label: "Eons-old nemesis" },
+
+            // Ch. 8 — Horned King corrupted The Fallen (plied the sin in their hearts)
+            { source: "horned_king", target: "raum", type: "manipulates", label: "Plied the sin in Jericho's heart" },
+            { source: "horned_king", target: "renathyr", type: "manipulates", label: "Plied the sin in Renathyr's heart" },
+            { source: "horned_king", target: "mr_crossroads", type: "manipulates", label: "Plied the sin in Briggsy's heart" },
+            { source: "horned_king", target: "matron_lethica", type: "manipulates", label: "Plied the sin in Lethica's heart" },
+            { source: "horned_king", target: "gorthos", type: "manipulates", label: "Plied the sin in Farryn's heart" },
+            { source: "horned_king", target: "yorgrim", type: "manipulates", label: "Plied the sin — last to fall" },
+
+            // Ch. 20-21 — Roving Rookery / Fool's Day
+            { source: "chuckles", target: "horned_king", type: "serves", label: "Final sacrifice for the Horned King" },
+            { source: "chuckles", target: "phillip", type: "manipulates", label: "Festival prepares vessel for Horned King" },
+            { source: "chuckles", target: "adela", type: "manipulates", label: "Parade of Fools captive" },
+            { source: "theodora", target: "doris", type: "manipulates", label: "Bewitched into leading the mob" },
+            { source: "man_in_marble", target: "chuckles", type: "tension", label: "Sanctuary from the Lord of Fools" },
+            { source: "peeping_albert", target: "filthy_jasper", type: "tension", label: "Looks down on weasel familiar" },
+            { source: "peeping_albert", target: "slippery_oswald", type: "tension", label: "Looks down on centipede familiar" },
+
+            // Ch. 8 — Kehlenn → Crooked Man (Jasper)
+            { source: "kehlenn", target: "jasper", type: "patron", label: "Her mouthpiece and instrument" },
+
+            // Ch. 11 family and faction links
+            { source: "somerton", target: "myrtle", type: "married" },
+            { source: "myrtle", target: "rose", type: "family", label: "Daughter" },
+            { source: "somerton", target: "rose", type: "family", label: "Daughter" },
+            { source: "weston", target: "joan", type: "married" },
+            { source: "weston", target: "charlotte_m", type: "family", label: "Daughter" },
+            { source: "weston", target: "peter_m", type: "family", label: "Son" },
+            { source: "joan", target: "charlotte_m", type: "family" },
+            { source: "joan", target: "peter_m", type: "family" },
+            { source: "beatrice", target: "branden", type: "married" },
+            { source: "beatrice", target: "jay", type: "family" },
+            { source: "beatrice", target: "lark", type: "family" },
+            { source: "beatrice", target: "robin", type: "family" },
+            { source: "beatrice", target: "wren", type: "family" },
+            { source: "holly", target: "lavender", type: "family", label: "Daughter" },
+            { source: "holly", target: "violet", type: "family", label: "Daughter" },
+            { source: "solomon", target: "sofia_r", type: "family", label: "Daughter" },
+            { source: "eleanor", target: "algernon", type: "family", label: "Nephew (adopted)" },
+            { source: "eleanor", target: "margery", type: "family", label: "Niece (adopted)" },
+            { source: "eleanor", target: "sheridan", type: "family", label: "Niece (adopted)" },
+            { source: "siv", target: "ulf", type: "family", label: "Younger brother" },
+            { source: "ronald", target: "eddie", type: "family", label: "Adopted" },
+            { source: "wilma", target: "eddie", type: "family", label: "Adopted" },
+            { source: "ronald", target: "victoria_w", type: "family", label: "Adopted" },
+            { source: "wilma", target: "victoria_w", type: "family", label: "Adopted" },
+            { source: "ronald", target: "zachariah", type: "family", label: "Adopted" },
+            { source: "wilma", target: "zachariah", type: "family", label: "Adopted" },
+            { source: "adela", target: "gaston", type: "patron", label: "His patron" },
+            { source: "kehlenn", target: "gaston", type: "manipulates", label: "Artistic conduit" },
+            { source: "weston", target: "beatrice", type: "ally", label: "Building his chapel" },
+            { source: "weston", target: "theodora", type: "tension", label: "Songbirds vs pigeons" },
+            { source: "siv", target: "holly", type: "romantic", label: "Partners; live together" },
+            { source: "hilda", target: "doris", type: "ally", label: "Hunts criminals for constable" },
+
+            // Chapter 12 — Lockwood Household
+            { source: "petunia", target: "sally", type: "family", label: "Mother-daughter" },
+            { source: "petunia", target: "arthur", type: "family", label: "Mother-son" },
+            { source: "joseph_p", target: "gail_p", type: "married" },
+            { source: "joseph_p", target: "rusty", type: "family", label: "Father (ghost) → son (survivor)" },
+            { source: "gail_p", target: "rusty", type: "family", label: "Mother (ghost) → son (survivor)" },
+            { source: "sally", target: "shuck", type: "identity", label: "Reincarnated as Shuck" },
+            { source: "jasper", target: "petunia", type: "manipulates", label: "Drove Eustace to murder her" },
+            { source: "jasper", target: "joseph_p", type: "manipulates", label: "Drove Eustace to murder him" },
+            { source: "vessla", target: "filthy_jasper", type: "family", label: "Her familiar" },
+            { source: "vessla", target: "wisp", type: "serves", label: "Spy for the coven" },
+            { source: "filthy_jasper", target: "wisp", type: "ally", label: "Both serve Vessla" },
+            { source: "walter", target: "petunia", type: "secret", label: "Knows and protects ghosts" },
+            { source: "dani", target: "sally", type: "secret", label: "Senses her presence" },
+            { source: "dani", target: "shuck", type: "ally", label: "Bonded with the spectral dog" },
+            { source: "rusty", target: "petunia", type: "secret", label: "His family's employer (ghost)" },
+            { source: "kehlenn", target: "shuck", type: "patron", label: "Green Queen's rebirth magic" },
+
+            // PROVINCE — Ruler ↔ Coven Sister pairs
+            { source: "elder_gallows", target: "sister_silhouette", type: "professional", label: "Province pair (Ardengloom)" },
+            { source: "narcissa_voss", target: "sister_effigy", type: "professional", label: "Province pair (Astramar)" },
+            { source: "molder_underfoot", target: "sister_homunculus", type: "professional", label: "Province pair (Bubonia)" },
+            { source: "mr_scratch", target: "sister_malignance", type: "family", label: "Father & daughter (Chernabos)" },
+            { source: "charlotte_heady", target: "sister_serenade", type: "professional", label: "Province pair (Edwardia)" },
+            { source: "methuselah", target: "sister_nightmare", type: "professional", label: "Province pair (Enoch)" },
+            { source: "catrina_sweet", target: "sister_playtime", type: "professional", label: "Province pair (Kalero)" },
+            { source: "xanatep", target: "sister_hourglass", type: "professional", label: "Province pair (Nerukhet)" },
+            { source: "ephraim_wake", target: "sister_fathom", type: "professional", label: "Province pair (Olmarsh)" },
+            { source: "archbishop_renault", target: "mother_midnight", type: "secret", label: "Coven matron in his province" },
+            { source: "blinski", target: "sister_antic", type: "professional", label: "Province pair (Picco)" },
+            { source: "sapphira", target: "sister_howl", type: "professional", label: "Province pair (Syndramas)" },
+            { source: "tazri", target: "sister_gizzard", type: "professional", label: "Province pair (Zulrogg)" },
+
+            // PROVINCE — Mother Midnight commands all Sisters
+            { source: "mother_midnight", target: "sister_silhouette", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_effigy", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_homunculus", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_malignance", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_serenade", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_nightmare", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_playtime", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_hourglass", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_fathom", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_antic", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_howl", type: "serves", label: "Commands" },
+            { source: "mother_midnight", target: "sister_gizzard", type: "serves", label: "Commands" },
+
+            // PROVINCE — Cosmic connections
+            { source: "kehlenn", target: "mother_midnight", type: "patron", label: "Coven serves the Crooked Queen" },
+
+            // PROVINCE — Cross-links to existing NPCs
+            { source: "phillip", target: "elder_gallows", type: "professional", label: "Crescent Court peer" },
+            { source: "phillip", target: "archbishop_renault", type: "professional", label: "Crescent Court peer" },
+            { source: "catrina_sweet", target: "lenore", type: "secret", label: "Both relicborn" },
+            { source: "ephraim_wake", target: "damp", type: "secret", label: "Both deepborn" },
+
+            // CHAPTER 22 — THE CROOKED NIGHTMARE
+            { source: "patrick_mourne", target: "weston", type: "family", label: "Cousin" },
+            { source: "lantern_keeper", target: "kehlenn", type: "secret", label: "Fragment in nightmare" },
+            { source: "jasper", target: "adela", type: "manipulates", label: "Seizes her for the Wicker Man" },
+            { source: "wisp", target: "walter", type: "tension", label: "Gargantuan nightmare form" },
+            { source: "dani", target: "walter", type: "family", label: "Rescues father from nightmare" },
+            { source: "dani", target: "gilly", type: "family", label: "Rescues mother from nightmare" },
+            { source: "shuck", target: "sally", type: "identity", label: "Sally's spirit released at last" },
+
+            // CHAPTER 23 — WICKER'S VIGIL
+            { source: "kehlenn", target: "rowan", type: "manipulates", label: "First sacrifice; consecrated Rowan's Rise" },
+            { source: "adela", target: "rowan", type: "secret", label: "Her sacrifice mirrors Rowan's" },
+            { source: "jasper", target: "kehlenn", type: "serves", label: "Destroyed as charred specter at Rowan's Rise" },
+
+            // CHAPTER 24 — THE CROOKED TREE
+            { source: "crooked_hare", target: "kehlenn", type: "serves", label: "Wytchwood familiar; speaks her voice" },
+            { source: "alda", target: "marianna", type: "professional", label: "Willed the Green Queen Inn to her" },
+            { source: "phillip", target: "horned_king", type: "identity", label: "His body consumed; becomes the Horned King" },
+        ];
+
+        const nodeMap = {};
+        nodes.forEach((n) => (nodeMap[n.id] = n));
+
+        const W = 2200;
+        const H = 1600;
+
+        // Returns true if a node's chapter field includes the target chapter number.
+        // Handles: "11", "8-11", "11-12", "8-12,22", "PC" (always true)
+        function chapterIncludes(chapterField, target) {
+            if (!chapterField || chapterField === "PC") return true;
+            const parts = String(chapterField).split(",");
+            for (const part of parts) {
+                const trimmed = part.trim();
+                if (trimmed.includes("-")) {
+                    const [a, b] = trimmed.split("-").map(Number);
+                    if (target >= a && target <= b) return true;
+                } else {
+                    if (Number(trimmed) === target) return true;
+                }
+            }
+            return false;
+        }
+
+        // Derive sorted chapter numbers from node data (skip "PC")
+        const ALL_CHAPTERS = [...new Set(
+            nodes.flatMap((n) => {
+                if (!n.chapter || n.chapter === "PC") return [];
+                return String(n.chapter).split(",").flatMap((p) => {
+                    p = p.trim();
+                    if (p.includes("-")) {
+                        const [a, b] = p.split("-").map(Number);
+                        return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+                    }
+                    return [Number(p)];
+                });
+            })
+        )].sort((a, b) => a - b);
+
+        function NPCWeb() {
+            const [selected, setSelected] = useState(null);
+            const [factionFilter, setFactionFilter] = useState("All");
+            const [locationFilter, setLocationFilter] = useState("All");
+            const [searchQuery, setSearchQuery] = useState("");
+            const [showSecrets, setShowSecrets] = useState(true);
+            const [hoveredNode, setHoveredNode] = useState(null);
+            const [dragId, setDragId] = useState(null);
+            const [positions, setPositions] = useState({});
+            const [metFilter, setMetFilter] = useState(false);
+            const [tensionFilter, setTensionFilter] = useState(false);
+            const [headerCollapsed, setHeaderCollapsed] = useState(false);
+            const [chapterFilter, setChapterFilter] = useState(null);
+            const [hiddenLinks, setHiddenLinks] = useState(new Set());
+            const svgRef = useRef(null);
+            const dragStart = useRef(null);
+
+            // Zoom / pan state — refs for use inside callbacks, state for rendering
+            const [zoom, setZoom] = useState(0.6);
+            const [pan, setPan] = useState({ x: 0, y: 0 });
+            const zoomRef = useRef(0.6);
+            const panRef = useRef({ x: 0, y: 0 });
+            const isPanning = useRef(false);
+            const panStart = useRef(null);
+
+            const getPos = useCallback((id) => {
+                if (positions[id]) return positions[id];
+                const n = nodeMap[id];
+                return n ? { x: n.x, y: n.y } : { x: W / 2, y: H / 2 };
+            }, [positions]);
+
+            // Filter logic
+            let filteredNodes = nodes;
+            if (factionFilter !== "All") {
+                filteredNodes = filteredNodes.filter((n) => n.faction === factionFilter);
+            }
+            if (locationFilter !== "All") {
+                filteredNodes = filteredNodes.filter((n) => n.location === locationFilter);
+            }
+            if (searchQuery) {
+                const query = searchQuery.toLowerCase();
+                filteredNodes = filteredNodes.filter((n) => n.name.toLowerCase().includes(query));
+            }
+            if (metFilter) {
+                filteredNodes = filteredNodes.filter((n) => n.met);
+            }
+            if (tensionFilter) {
+                const tensionNodeIds = new Set();
+                links.forEach((l) => {
+                    if (l.type === "tension") {
+                        tensionNodeIds.add(l.source);
+                        tensionNodeIds.add(l.target);
+                    }
+                });
+                filteredNodes = filteredNodes.filter((n) => tensionNodeIds.has(n.id));
+            }
+            if (chapterFilter !== null) {
+                filteredNodes = filteredNodes.filter(
+                    (n) => n.faction === "Party" || chapterIncludes(n.chapter, chapterFilter)
+                );
+            }
+
+            const filteredIds = new Set(filteredNodes.map((n) => n.id));
+            const filteredLinks = links.filter((l) => filteredIds.has(l.source) && filteredIds.has(l.target));
+
+            const linkKey = (l) => `${l.source}|${l.target}`;
+            const toggleLink = (l) => {
+                const key = linkKey(l);
+                setHiddenLinks(prev => {
+                    const next = new Set(prev);
+                    if (next.has(key)) next.delete(key); else next.add(key);
+                    return next;
+                });
+            };
+
+            const connectedIds = new Set();
+            if (hoveredNode) {
+                filteredLinks.forEach((l) => {
+                    if (hiddenLinks.has(linkKey(l))) return;
+                    if (l.source === hoveredNode) connectedIds.add(l.target);
+                    if (l.target === hoveredNode) connectedIds.add(l.source);
+                });
+                connectedIds.add(hoveredNode);
+            }
+
+            // Node drag — account for current pan + zoom
+            const handleMouseDown = (e, node) => {
+                e.stopPropagation();
+                const svg = svgRef.current.getBoundingClientRect();
+                const pos = getPos(node.id);
+                dragStart.current = {
+                    offsetX: (e.clientX - svg.left - panRef.current.x) / zoomRef.current - pos.x,
+                    offsetY: (e.clientY - svg.top - panRef.current.y) / zoomRef.current - pos.y,
+                };
+                setDragId(node.id);
+            };
+
+            // Background pan start
+            const handleSvgMouseDown = (e) => {
+                if (e.currentTarget === e.target || e.target.tagName === "svg") {
+                    isPanning.current = true;
+                    panStart.current = { x: e.clientX, y: e.clientY };
+                }
+            };
+
+            const handleMouseMove = useCallback((e) => {
+                if (dragId && dragStart.current) {
+                    const svg = svgRef.current.getBoundingClientRect();
+                    setPositions((prev) => ({
+                        ...prev,
+                        [dragId]: {
+                            x: Math.max(50, Math.min(W - 50,
+                                (e.clientX - svg.left - panRef.current.x) / zoomRef.current - dragStart.current.offsetX)),
+                            y: Math.max(30, Math.min(H - 30,
+                                (e.clientY - svg.top - panRef.current.y) / zoomRef.current - dragStart.current.offsetY)),
+                        },
+                    }));
+                } else if (isPanning.current && panStart.current) {
+                    const dx = e.clientX - panStart.current.x;
+                    const dy = e.clientY - panStart.current.y;
+                    panStart.current = { x: e.clientX, y: e.clientY };
+                    const newPan = { x: panRef.current.x + dx, y: panRef.current.y + dy };
+                    panRef.current = newPan;
+                    setPan({ ...newPan });
+                }
+            }, [dragId]);
+
+            const handleMouseUp = useCallback(() => {
+                setDragId(null);
+                dragStart.current = null;
+                isPanning.current = false;
+                panStart.current = null;
+            }, []);
+
+            // Scroll-to-zoom, centered on cursor position
+            const handleWheel = useCallback((e) => {
+                e.preventDefault();
+                const svg = svgRef.current.getBoundingClientRect();
+                const cursorX = e.clientX - svg.left;
+                const cursorY = e.clientY - svg.top;
+                const canvasX = (cursorX - panRef.current.x) / zoomRef.current;
+                const canvasY = (cursorY - panRef.current.y) / zoomRef.current;
+                const factor = e.deltaY > 0 ? 0.88 : 1.14;
+                const newZoom = Math.max(0.15, Math.min(5, zoomRef.current * factor));
+                const newPan = {
+                    x: cursorX - canvasX * newZoom,
+                    y: cursorY - canvasY * newZoom,
+                };
+                zoomRef.current = newZoom;
+                panRef.current = newPan;
+                setZoom(newZoom);
+                setPan({ ...newPan });
+            }, []);
+
+            useEffect(() => {
+                const svg = svgRef.current;
+                if (svg) {
+                    svg.addEventListener("wheel", handleWheel, { passive: false });
+                    return () => svg.removeEventListener("wheel", handleWheel);
+                }
+            }, [handleWheel]);
+
+            const resetView = () => {
+                zoomRef.current = 0.6;
+                panRef.current = { x: 0, y: 0 };
+                setZoom(0.6);
+                setPan({ x: 0, y: 0 });
+            };
+
+            const fitView = () => {
+                if (!svgRef.current || filteredNodes.length === 0) return;
+                const svgRect = svgRef.current.getBoundingClientRect();
+                const W = svgRect.width;
+                const H = svgRect.height;
+                const pad = 48;
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                filteredNodes.forEach((n) => {
+                    const pos = positions[n.id] || { x: n.x || 0, y: n.y || 0 };
+                    const r = n.role === "Party Member" ? 16 : (n.role === "Child" || n.role === "Infant") ? 8 : 12;
+                    minX = Math.min(minX, pos.x - r);
+                    minY = Math.min(minY, pos.y - r);
+                    maxX = Math.max(maxX, pos.x + r);
+                    maxY = Math.max(maxY, pos.y + r);
+                });
+                const bW = maxX - minX;
+                const bH = maxY - minY;
+                if (bW <= 0 || bH <= 0) return;
+                const newZoom = Math.max(0.1, Math.min(4, Math.min((W - pad * 2) / bW, (H - pad * 2) / bH)));
+                const newPan = {
+                    x: (W - bW * newZoom) / 2 - minX * newZoom,
+                    y: (H - bH * newZoom) / 2 - minY * newZoom,
+                };
+                zoomRef.current = newZoom;
+                panRef.current = newPan;
+                setZoom(newZoom);
+                setPan({ ...newPan });
+            };
+
+            const selectedNode = selected ? nodeMap[selected] : null;
+            const selectedLinks = selected ? links.filter((l) => l.source === selected || l.target === selected) : [];
+
+            const linkPairCounts = {};
+            filteredLinks.forEach((l) => {
+                const key = [l.source, l.target].sort().join("-");
+                linkPairCounts[key] = (linkPairCounts[key] || 0) + 1;
+            });
+
+            const getLinkPath = (l) => {
+                const s = getPos(l.source);
+                const t = getPos(l.target);
+                const dx = t.x - s.x;
+                const dy = t.y - s.y;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                const key = [l.source, l.target].sort().join("-");
+                if (linkPairCounts[key] > 1) {
+                    const nx = -dy / dist;
+                    const ny = dx / dist;
+                    const curve = 30;
+                    const mx = (s.x + t.x) / 2 + nx * curve;
+                    const my = (s.y + t.y) / 2 + ny * curve;
+                    return { path: `M${s.x},${s.y} Q${mx},${my} ${t.x},${t.y}`, mx, my };
+                }
+                return { path: `M${s.x},${s.y} L${t.x},${t.y}`, mx: (s.x + t.x) / 2, my: (s.y + t.y) / 2 };
+            };
+
+            return (
+                <div style={{ background: "#0d1117", height: "100vh", display: "flex", flexDirection: "column", color: "#c9d1d9", fontFamily: "'Segoe UI', system-ui, sans-serif" }}>
+                    {/* Header */}
+                    <div style={{ borderBottom: "1px solid #21262d", flexShrink: 0 }}>
+                        {/* Title bar — always visible */}
+                        <div style={{ padding: "8px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                <h1 style={{ margin: 0, fontSize: 17, color: "#e6edf3", letterSpacing: 1 }}>
+                                    The Crooked Moon — NPC Relationship Web
+                                </h1>
+                                {/* Quick-filter pills always visible */}
+                                <button
+                                    onClick={() => setMetFilter(!metFilter)}
+                                    style={{
+                                        padding: "3px 10px", borderRadius: 12, fontSize: 10, cursor: "pointer",
+                                        border: metFilter ? "2px solid #3fb950" : "1px solid #30363d",
+                                        background: metFilter ? "#1a2e1a" : "transparent",
+                                        color: metFilter ? "#3fb950" : "#6e7681",
+                                    }}
+                                >👥 Met by Party</button>
+                                <button
+                                    onClick={() => setTensionFilter(!tensionFilter)}
+                                    style={{
+                                        padding: "3px 10px", borderRadius: 12, fontSize: 10, cursor: "pointer",
+                                        border: tensionFilter ? "2px solid #f85149" : "1px solid #30363d",
+                                        background: tensionFilter ? "#2e1a1a" : "transparent",
+                                        color: tensionFilter ? "#f85149" : "#6e7681",
+                                    }}
+                                >⚡ Tension</button>
+                            </div>
+                            <button
+                                onClick={() => setHeaderCollapsed(!headerCollapsed)}
+                                style={{
+                                    padding: "3px 10px", borderRadius: 6, fontSize: 11, cursor: "pointer",
+                                    border: "1px solid #30363d", background: "transparent", color: "#8b949e",
+                                }}
+                            >{headerCollapsed ? "▼ Filters" : "▲ Hide"}</button>
+                        </div>
+
+                        {/* Collapsible section */}
+                        {!headerCollapsed && (
+                            <div style={{ padding: "0 20px 10px" }}>
+                                <p style={{ margin: "0 0 8px", fontSize: 11, color: "#8b949e" }}>
+                                    Click a node for details · Drag nodes to rearrange · Drag background to pan · Scroll to zoom
+                                </p>
+
+                                {/* Search Box */}
+                                <div style={{ marginBottom: 8 }}>
+                                    <input
+                                        type="text"
+                                        placeholder="Search NPCs by name..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        style={{
+                                            width: "100%",
+                                            padding: "5px 8px",
+                                            borderRadius: 4,
+                                            border: "1px solid #30363d",
+                                            background: "#0d1117",
+                                            color: "#c9d1d9",
+                                            fontSize: 11,
+                                            boxSizing: "border-box",
+                                        }}
+                                    />
+                                </div>
+
+                                {/* Faction Filters */}
+                                <div style={{ marginBottom: 6 }}>
+                                    <p style={{ margin: "0 0 4px", fontSize: 11, color: "#8b949e" }}>Faction:</p>
+                                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                        {["All", ...Object.keys(FACTIONS)].map((key) => {
+                                            const isAll = key === "All";
+                                            const active = factionFilter === key;
+                                            const c = isAll ? "#58a6ff" : FACTIONS[key].color;
+                                            return (
+                                                <button
+                                                    key={key}
+                                                    onClick={() => { setFactionFilter(key); setSelected(null); }}
+                                                    style={{
+                                                        padding: "2px 7px",
+                                                        borderRadius: 12,
+                                                        fontSize: 10,
+                                                        cursor: "pointer",
+                                                        border: active ? `2px solid ${c}` : "1px solid #30363d",
+                                                        background: active ? "#161b22" : "transparent",
+                                                        color: active ? c : "#6e7681",
+                                                    }}
+                                                >
+                                                    {isAll ? "All" : FACTIONS[key].label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Location Filters */}
+                                <div style={{ marginBottom: 6 }}>
+                                    <p style={{ margin: "0 0 4px", fontSize: 11, color: "#8b949e" }}>Location:</p>
+                                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                        {["All", ...LOCATIONS].map((loc) => {
+                                            const active = locationFilter === loc;
+                                            return (
+                                                <button
+                                                    key={loc}
+                                                    onClick={() => { setLocationFilter(loc); setSelected(null); }}
+                                                    style={{
+                                                        padding: "2px 7px",
+                                                        borderRadius: 12,
+                                                        fontSize: 10,
+                                                        cursor: "pointer",
+                                                        border: active ? "2px solid #58a6ff" : "1px solid #30363d",
+                                                        background: active ? "#161b22" : "transparent",
+                                                        color: active ? "#58a6ff" : "#6e7681",
+                                                    }}
+                                                >
+                                                    {loc}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Chapter Filter */}
+                                <div style={{ marginBottom: 6 }}>
+                                    <p style={{ margin: "0 0 4px", fontSize: 11, color: "#8b949e" }}>
+                                        Chapter: {chapterFilter !== null && (
+                                            <span
+                                                onClick={() => setChapterFilter(null)}
+                                                style={{ marginLeft: 6, color: "#f85149", cursor: "pointer", fontSize: 10 }}
+                                            >✕ clear</span>
+                                        )}
+                                    </p>
+                                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                        {ALL_CHAPTERS.map((ch) => {
+                                            const active = chapterFilter === ch;
+                                            return (
+                                                <button
+                                                    key={ch}
+                                                    onClick={() => setChapterFilter(active ? null : ch)}
+                                                    style={{
+                                                        padding: "2px 9px",
+                                                        borderRadius: 12,
+                                                        fontSize: 10,
+                                                        cursor: "pointer",
+                                                        border: active ? "2px solid #d2a679" : "1px solid #30363d",
+                                                        background: active ? "#2a1f10" : "transparent",
+                                                        color: active ? "#d2a679" : "#6e7681",
+                                                        fontWeight: active ? 700 : 400,
+                                                    }}
+                                                >
+                                                    {ch}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Secrets Toggle */}
+                                <label style={{ fontSize: 11, color: "#8b949e", cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+                                    <input type="checkbox" checked={showSecrets} onChange={() => setShowSecrets(!showSecrets)} />
+                                    Show DM Secrets
+                                </label>
+                            </div>
+                        )}
+                    </div>
+
+                    <div style={{ display: "flex", position: "relative", flex: 1, overflow: "hidden" }}>
+                        {/* Zoom controls */}
+                        <div style={{
+                            position: "absolute", bottom: 14, left: "50%", transform: "translateX(-50%)",
+                            display: "flex", gap: 6, zIndex: 10, alignItems: "center",
+                            background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: "4px 10px",
+                        }}>
+                            {[
+                                { label: "−", action: () => { const n = Math.max(0.15, zoomRef.current * 0.8); zoomRef.current = n; setZoom(n); } },
+                                { label: "+", action: () => { const n = Math.min(5, zoomRef.current * 1.25); zoomRef.current = n; setZoom(n); } },
+                            ].map(({ label, action }) => (
+                                <button key={label} onClick={action} style={{
+                                    width: 26, height: 26, borderRadius: 5, border: "1px solid #30363d",
+                                    background: "#0d1117", color: "#c9d1d9", fontSize: 16, cursor: "pointer",
+                                    display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1,
+                                }}>{label}</button>
+                            ))}
+                            <span style={{ fontSize: 11, color: "#8b949e", minWidth: 36, textAlign: "center" }}>
+                                {Math.round(zoom * 100)}%
+                            </span>
+                            <button onClick={fitView} style={{
+                                padding: "2px 8px", borderRadius: 5, border: "1px solid #58a6ff",
+                                background: "#0d1e36", color: "#58a6ff", fontSize: 10, cursor: "pointer", fontWeight: 600,
+                            }}>⊡ Fit</button>
+                            <button onClick={resetView} style={{
+                                padding: "2px 8px", borderRadius: 5, border: "1px solid #30363d",
+                                background: "#0d1117", color: "#8b949e", fontSize: 10, cursor: "pointer",
+                            }}>Reset</button>
+                            {hiddenLinks.size > 0 && (
+                                <button onClick={() => setHiddenLinks(new Set())} style={{
+                                    padding: "2px 8px", borderRadius: 5, border: "1px solid #d29922",
+                                    background: "#1a1400", color: "#d29922", fontSize: 10, cursor: "pointer",
+                                }}>👁 Show all ({hiddenLinks.size})</button>
+                            )}
+                        </div>
+
+                        {/* SVG Graph */}
+                        <svg
+                            ref={svgRef}
+                            style={{
+                                flex: 1, height: "100%", background: "#0d1117",
+                                cursor: dragId ? "grabbing" : isPanning.current ? "grabbing" : "grab",
+                                display: "block", overflow: "hidden", userSelect: "none",
+                            }}
+                            onMouseDown={handleSvgMouseDown}
+                            onMouseMove={handleMouseMove}
+                            onMouseUp={handleMouseUp}
+                            onMouseLeave={handleMouseUp}
+                        >
+                            <defs>
+                                {Object.entries(LINK_TYPES).map(([key, lt]) => (
+                                    <marker key={key} id={`arr-${key}`} viewBox="0 0 10 6" refX="24" refY="3" markerWidth="7" markerHeight="5" orient="auto">
+                                        <path d="M0,0 L10,3 L0,6 Z" fill={lt.color} />
+                                    </marker>
+                                ))}
+                                {nodes.filter(n => NODE_TOKENS[n.id]).map(n => {
+                                    const r = n.faction === "Party" ? 16 : n.faction === "Children" ? 8 : 12;
+                                    return (
+                                        <clipPath key={`cp-${n.id}`} id={`cp-${n.id}`}>
+                                            <circle r={r} cx={0} cy={0} />
+                                        </clipPath>
+                                    );
+                                })}
+                            </defs>
+                            <g transform={`translate(${pan.x},${pan.y}) scale(${zoom})`}>
+
+                            {/* Links */}
+                            {filteredLinks.map((l, i) => {
+                                if (hiddenLinks.has(linkKey(l))) return null;
+                                const lt = LINK_TYPES[l.type] || LINK_TYPES.professional;
+                                const dimmed = hoveredNode && !(connectedIds.has(l.source) && connectedIds.has(l.target));
+                                const highlighted = hoveredNode && connectedIds.has(l.source) && connectedIds.has(l.target);
+                                const { path, mx, my } = getLinkPath(l);
+                                return (
+                                    <g key={`l-${i}`} opacity={dimmed ? 0.06 : highlighted ? 1 : 0.45}>
+                                        <path
+                                            d={path}
+                                            fill="none"
+                                            stroke={lt.color}
+                                            strokeWidth={highlighted ? lt.width + 1 : lt.width}
+                                            strokeDasharray={lt.dash}
+                                            markerEnd={l.type === "manipulates" ? `url(#arr-${l.type})` : undefined}
+                                        />
+                                        {l.label && !dimmed && (
+                                            <text
+                                                x={mx}
+                                                y={my - 5}
+                                                textAnchor="middle"
+                                                fontSize={8}
+                                                fill={lt.color}
+                                                opacity={0.85}
+                                                style={{ pointerEvents: "none", textShadow: "0 0 4px #000, 0 0 8px #000" }}
+                                            >
+                                                {l.label}
+                                            </text>
+                                        )}
+                                    </g>
+                                );
+                            })}
+
+                            {/* Nodes */}
+                            {filteredNodes.map((node) => {
+                                const f = FACTIONS[node.faction] || FACTIONS.Unaffiliated;
+                                const pos = getPos(node.id);
+                                const isSel = selected === node.id;
+                                const isHov = hoveredNode === node.id;
+                                const dimmed = hoveredNode && !connectedIds.has(node.id);
+                                const r = node.faction === "Party" ? 16 : node.faction === "Children" ? 8 : 12;
+
+                                return (
+                                    <g
+                                        key={node.id}
+                                        transform={`translate(${pos.x},${pos.y})`}
+                                        style={{ cursor: dragId === node.id ? "grabbing" : "grab" }}
+                                        opacity={dimmed ? 0.12 : 1}
+                                        onMouseDown={(e) => handleMouseDown(e, node)}
+                                        onMouseEnter={() => setHoveredNode(node.id)}
+                                        onMouseLeave={() => setHoveredNode(null)}
+                                        onClick={() => { if (!dragId) setSelected(node.id === selected ? null : node.id); }}
+                                    >
+                                        {isSel && <circle r={r + 6} fill="none" stroke="#58a6ff" strokeWidth={1.5} opacity={0.6} />}
+                                        {node.met && <circle r={r + 3} fill="none" stroke="#58a6ff" strokeWidth={0.8} strokeDasharray="3,2" opacity={0.5} />}
+                                        <circle
+                                            r={r}
+                                            fill={NODE_TOKENS[node.id] ? "#0d1117" : f.color}
+                                            stroke={isSel ? "#fff" : isHov ? "#58a6ff" : NODE_TOKENS[node.id] ? "#21262d" : f.color}
+                                            strokeWidth={isSel ? 2.5 : isHov ? 2 : 1}
+                                        />
+                                        {NODE_TOKENS[node.id] && (
+                                            <image
+                                                href={NODE_TOKENS[node.id]}
+                                                x={-r} y={-r}
+                                                width={r * 2} height={r * 2}
+                                                clipPath={`url(#cp-${node.id})`}
+                                                preserveAspectRatio="xMidYMid slice"
+                                                style={{ pointerEvents: "none" }}
+                                            />
+                                        )}
+                                        <text
+                                            y={r + 13}
+                                            textAnchor="middle"
+                                            fontSize={9.5}
+                                            fill={dimmed ? "#222" : "#c9d1d9"}
+                                            fontWeight={isSel ? 700 : 400}
+                                            style={{ pointerEvents: "none", textShadow: "0 1px 4px #000, 0 0 8px #000" }}
+                                        >
+                                            {node.name.length > 20 ? node.name.slice(0, 18) + "…" : node.name}
+                                        </text>
+                                    </g>
+                                );
+                            })}
+                            </g>
+                        </svg>
+
+                        {/* Detail Panel */}
+                        <div
+                            style={{
+                                width: 320,
+                                minHeight: "calc(100vh - 200px)",
+                                background: "#161b22",
+                                borderLeft: "1px solid #21262d",
+                                padding: 14,
+                                overflowY: "auto",
+                                fontSize: 12,
+                            }}
+                        >
+                            {selectedNode ? (
+                                <>
+                                    {/* Full portrait image */}
+                                    {NODE_PORTRAITS[selectedNode.id] && (
+                                        <div style={{ position: "relative", width: "calc(100% + 28px)", margin: "-14px -14px 14px -14px", background: "#0d1117", borderBottom: "1px solid #21262d" }}>
+                                            <img
+                                                src={NODE_PORTRAITS[selectedNode.id]}
+                                                alt={selectedNode.name}
+                                                style={{ width: "100%", maxHeight: 220, objectFit: "contain", display: "block" }}
+                                                onError={(e) => { e.target.style.display = "none"; e.target.parentNode.style.display = "none"; }}
+                                            />
+                                            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 3, background: FACTIONS[selectedNode.faction]?.color || "#444" }} />
+                                        </div>
+                                    )}
+                                    {/* Name / meta block */}
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                                        {FACTION_ICONS[selectedNode.faction] ? (
+                                            <img
+                                                src={FACTION_ICONS[selectedNode.faction]}
+                                                alt={selectedNode.faction}
+                                                style={{ width: 22, height: 22, objectFit: "contain", flexShrink: 0 }}
+                                            />
+                                        ) : (
+                                            <div
+                                                style={{
+                                                    width: 14,
+                                                    height: 14,
+                                                    borderRadius: "50%",
+                                                    background: FACTIONS[selectedNode.faction]?.color,
+                                                    flexShrink: 0,
+                                                }}
+                                            />
+                                        )}
+                                        <h2 style={{ margin: 0, fontSize: 15, color: "#e6edf3" }}>{selectedNode.name}</h2>
+                                    </div>
+                                    <p style={{ color: "#8b949e", margin: "0 0 3px", fontSize: 11 }}>{selectedNode.role}</p>
+                                    <p style={{ color: "#58a6ff", margin: "0 0 10px", fontSize: 10 }}>
+                                        {FACTIONS[selectedNode.faction]?.label} · {selectedNode.location} · Ch. {selectedNode.chapter}
+                                        {selectedNode.met && " · Met by party"}
+                                    </p>
+
+                                    {showSecrets && selectedNode.secret && (
+                                        <div style={{ background: "#1c1228", border: "1px solid #3d2266", borderRadius: 6, padding: "7px 10px", marginBottom: 10 }}>
+                                            <p style={{ fontSize: 10, color: "#d2a8ff", margin: 0, fontWeight: 700 }}>DM SECRET</p>
+                                            <p style={{ fontSize: 11, color: "#c9d1d9", margin: "3px 0 0", lineHeight: 1.4 }}>
+                                                {selectedNode.secret}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    <h3 style={{ fontSize: 12, color: "#8b949e", margin: "10px 0 5px", borderBottom: "1px solid #21262d", paddingBottom: 3, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                                        <span>Connections</span>
+                                        {selectedLinks.some(l => hiddenLinks.has(linkKey(l))) && (
+                                            <span
+                                                onClick={() => {
+                                                    setHiddenLinks(prev => {
+                                                        const next = new Set(prev);
+                                                        selectedLinks.forEach(l => next.delete(linkKey(l)));
+                                                        return next;
+                                                    });
+                                                }}
+                                                style={{ fontSize: 9, color: "#d29922", cursor: "pointer", fontWeight: 600 }}
+                                            >Show all</span>
+                                        )}
+                                    </h3>
+                                    {selectedLinks.length === 0 ? (
+                                        <p style={{ color: "#484f58" }}>No mapped connections.</p>
+                                    ) : (
+                                        selectedLinks.map((l, i) => {
+                                            const lt = LINK_TYPES[l.type] || LINK_TYPES.professional;
+                                            const otherId = l.source === selected ? l.target : l.source;
+                                            const other = nodeMap[otherId];
+                                            const hidden = hiddenLinks.has(linkKey(l));
+                                            return (
+                                                <div
+                                                    key={i}
+                                                    style={{
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        gap: 7,
+                                                        padding: "3px 0",
+                                                        borderBottom: "1px solid #21262d",
+                                                        opacity: hidden ? 0.4 : 1,
+                                                    }}
+                                                >
+                                                    <div
+                                                        style={{
+                                                            width: 9,
+                                                            height: 9,
+                                                            borderRadius: "50%",
+                                                            background: lt.color,
+                                                            flexShrink: 0,
+                                                        }}
+                                                    />
+                                                    <div
+                                                        style={{ flex: 1, cursor: "pointer" }}
+                                                        onClick={() => setSelected(otherId)}
+                                                    >
+                                                        <span style={{ color: "#e6edf3", fontSize: 11 }}>{other?.name || otherId}</span>
+                                                        <span style={{ color: "#8b949e", fontSize: 9, marginLeft: 5 }}>
+                                                            {lt.label}{l.label ? ` — ${l.label}` : ""}
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); toggleLink(l); }}
+                                                        title={hidden ? "Show line" : "Hide line"}
+                                                        style={{
+                                                            background: "none", border: "none", cursor: "pointer",
+                                                            fontSize: 11, color: hidden ? "#d29922" : "#484f58",
+                                                            padding: "0 2px", flexShrink: 0, lineHeight: 1,
+                                                        }}
+                                                    >{hidden ? "⊘" : "👁"}</button>
+                                                </div>
+                                            );
+                                        })
+                                    )}
+                                </>
+                            ) : (
+                                <div style={{ textAlign: "center", paddingTop: 30, padding: "30px 14px 14px" }}>
+                                    <p style={{ fontSize: 32, margin: 0 }}>🐺</p>
+                                    <p style={{ fontSize: 13, color: "#8b949e", margin: "6px 0" }}>Select an NPC to view details</p>
+                                    <p style={{ fontSize: 10, color: "#484f58" }}>Hover to highlight connections</p>
+
+                                    <div style={{ marginTop: 20, textAlign: "left" }}>
+                                        <h3 style={{ fontSize: 11, color: "#8b949e", margin: "0 0 6px" }}>Connection Legend</h3>
+                                        {Object.entries(LINK_TYPES).map(([key, lt]) => (
+                                            <div key={key} style={{ display: "flex", alignItems: "center", gap: 7, padding: "2px 0", fontSize: 9 }}>
+                                                <svg width={22} height={6}>
+                                                    <line x1={0} y1={3} x2={22} y2={3} stroke={lt.color} strokeWidth={lt.width} strokeDasharray={lt.dash} />
+                                                </svg>
+                                                <span style={{ color: "#8b949e" }}>{lt.label}</span>
+                                            </div>
+                                        ))}
+                                        <div style={{ marginTop: 10 }}>
+                                            <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "2px 0" }}>
+                                                <svg width={22} height={14}>
+                                                    <circle cx={11} cy={7} r={5} fill="#708090" stroke="#21262d" strokeWidth={1} />
+                                                    <circle cx={11} cy={7} r={8} fill="none" stroke="#58a6ff" strokeWidth={0.8} strokeDasharray="2,2" opacity={0.5} />
+                                                </svg>
+                                                <span style={{ fontSize: 10, color: "#8b949e" }}>Dashed ring = met by party</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById("root")).render(<NPCWeb />);
+    </script>
+</body>
+</html>
